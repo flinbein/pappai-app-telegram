@@ -29,3 +29,9 @@ The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep
 `npm test` exercises the process protocol, session transfer, PFS transport guard, bot identity and session recovery without contacting Telegram.
 
 A live smoke check uses a local JSON file with `api_id`, `api_hash`, and `bot_token` for a disposable bot. Run `node scripts/smoke-session.mjs PATH`. Add `--wait-for-update` to wait for an incoming message after reconnecting.
+
+## Releases
+
+Pull requests run the tests and package the APPs. A push to `master` builds the same archive and publishes it as `@flinbein/pappai-app-telegram`. The workflow run number offsets the patch version. Rerunning the workflow reuses its version and checks the published archive's integrity if that version already exists.
+
+For the first release, download the `npm-package` artifact from the tested workflow and publish `package.tgz` under the npm scope owner's login. Then configure npm Trusted Publishing for GitHub owner `flinbein`, repository `pappai-app-telegram`, workflow `publish.yml` and direct publishing. Subsequent releases use GitHub's OIDC identity.

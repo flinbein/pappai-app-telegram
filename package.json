@@ -1,7 +1,19 @@
 {
-  "name": "pappai-app-telegram",
+  "name": "@flinbein/pappai-app-telegram",
   "version": "0.1.0",
-  "private": true,
+  "description": "Telegram MTProto process APPs for pappai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flinbein/pappai-app-telegram.git"
+  },
+  "files": [
+    "authorizer.json",
+    "bot.json",
+    "src/"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"
