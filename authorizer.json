@@ -1,0 +1,58 @@
+{
+  "options": {
+    "apiId": {
+      "type": "text",
+      "label": "Telegram API ID",
+      "required": true
+    },
+    "apiHash": {
+      "type": "text",
+      "label": "Telegram API hash",
+      "required": true,
+      "secret": true
+    }
+  },
+  "run": {
+    "main": {
+      "settings": {
+        "features": {
+          "telegram.auth.createBotSession": {
+            "type": "method",
+            "version": "1",
+            "description": "Authorize a Telegram bot and return its MTProto session.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            },
+            "pipe": true,
+            "command": {
+              "command": "node",
+              "args": [
+                "src/authorize.mjs"
+              ],
+              "env": {
+                "TELEGRAM_API_ID": {
+                  "from": "options",
+                  "select": "/apiId"
+                },
+                "TELEGRAM_API_HASH": {
+                  "from": "options",
+                  "select": "/apiHash"
+                },
+                "PAPPAI_CALLER": {
+                  "from": "parameters",
+                  "select": "/caller"
+                }
+              }
+            }
+          }
+        }
+      },
+      "executors": {
+        "mode": "oneShot"
+      }
+    }
+  }
+}

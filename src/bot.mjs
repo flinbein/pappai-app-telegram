@@ -1,0 +1,28 @@
+import { createSessionStore } from './bootstrap.mjs'
+import { createBotConnection } from './bot-session.mjs'
+import { requestSession, runBotProcess } from './pappai.mjs'
+import { connectBot } from './telegram.mjs'
+
+const authorizerId = process.env.TELEGRAM_AUTHORIZER_APP_ID
+const token = process.env.TELEGRAM_BOT_TOKEN
+
+try {
+  await runBotProcess({
+    input: process.stdin,
+    output: process.stdout,
+    createConnection: onStatus => createBotConnection({
+      store: createSessionStore('/tmp/pappai-telegram'),
+      requestSession: () => requestSession({ authorizerId, token }),
+      connect: connectBot,
+      onStatus
+    })
+  })
+} catch {
+  process.stderr.write('Telegram bot process stopped with an error.\n')
+  process.exitCode = 1
+}
+
+// Stop promptly after closing the client, even if SDK timers are still registered.
+await new Promise(resolve => process.stdout.write('', resolve))
+await new Promise(resolve => process.stderr.write('', resolve))
+process.exit(process.exitCode ?? 0)

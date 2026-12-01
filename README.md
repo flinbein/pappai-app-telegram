@@ -1,0 +1,31 @@
+# pappai-app-telegram
+
+Two pappai process APPs share Telegram authorization. An administrator configures the authorizer with the Telegram API credentials. The bot APP supplies its own bot token and uses the transferred MTProto session for its connection.
+
+## Install
+
+Install Node.js 22 or later and run `npm ci` in the package directory on the pappai host. The pappai process sandbox must be able to read this directory and run Node.js and the installed `pappai` CLI.
+
+1. Create a process APP from `authorizer.json`. Set `apiId` and the secret `apiHash` in Options. Grant network access and start the APP.
+2. Create a process APP from `bot.json`. Set `authorizerAppId` to the authorizer node ID and store `botToken` in its secret option.
+3. Give the bot APP network access, permission to call `telegram.auth.createBotSession` on that authorizer, and permission to receive its own lifecycle events. Start the bot APP.
+
+Example permissions for the bot APP with an authorizer node ID of `telegram-authorizer`.
+
+```json
+[
+  {"network": true},
+  {"node": "telegram-authorizer", "methods": "telegram.auth.createBotSession"},
+  {"node": ".", "events": ["$.node.init", "$.lifecycle.statusChanged", "$.app.restarted", "$.app.executors.failed"]}
+]
+```
+
+Use `telegram.bot.getStatus` to inspect the connection. When Telegram invalidates the saved authorization, a caller with permission can use `telegram.bot.reauthorize`. Restart the APP after changing its options so the process reads the current values.
+
+The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep the pappai private temporary root backed by a persistent volume to preserve the session across controller replacement. The current bootstrap starts the mtcute update loop. Message features and recovery of update gaps across process restarts are later work.
+
+## Test
+
+`npm test` exercises the process protocol, session transfer, PFS transport guard, bot identity and session recovery without contacting Telegram.
+
+A live smoke check uses a local JSON file with `api_id`, `api_hash`, and `bot_token` for a disposable bot. Run `node scripts/smoke-session.mjs PATH`. Add `--wait-for-update` to wait for an incoming message after reconnecting.

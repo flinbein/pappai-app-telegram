@@ -1,0 +1,82 @@
+import { createHash } from 'node:crypto'
+import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcute/node'
+
+class QuietPlatform extends NodePlatform {
+  getDefaultLogLevel() { return 0 }
+}
+
+const boundTemporaryKeys = new WeakMap()
+
+export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdates = true }) {
+  const storage = new MemoryStorage()
+  const transport = new TcpTransport()
+  const temporary = Promise.withResolvers()
+  if (usePfs) {
+    const setTemporaryKey = storage.authKeys.setTemp.bind(storage.authKeys)
+    storage.authKeys.setTemp = (dc, index, key, expires) => {
+      const result = setTemporaryKey(dc, index, key, expires)
+      if (key) temporary.resolve()
+      return result
+    }
+    // Refuse to send a frame encrypted with any permanent key, even if the SDK falls back.
+    const permanentIds = new Set()
+    const setPermanentKey = storage.authKeys.set.bind(storage.authKeys)
+    storage.authKeys.set = (dc, key) => {
+      if (key) permanentIds.add(createHash('sha1').update(key).digest().subarray(12).toString('hex'))
+      return setPermanentKey(dc, key)
+    }
+    const makeCodec = transport.packetCodec.bind(transport)
+    transport.packetCodec = dc => {
+      const codec = makeCodec(dc)
+      const encode = codec.encode.bind(codec)
+      codec.encode = (frame, output) => {
+        if (permanentIds.has(Buffer.from(frame.subarray(0, 8)).toString('hex'))) {
+          throw new Error('Rejected MTProto frame encrypted with a permanent key')
+        }
+        return encode(frame, output)
+      }
+      return codec
+    }
+  }
+  const client = new TelegramClient({
+    apiId, apiHash, disableUpdates,
+    network: { usePfs },
+    storage, transport,
+    platform: new QuietPlatform()
+  })
+  boundTemporaryKeys.set(client, temporary.promise)
+  return client
+}
+
+export async function connectBot(packet, onUpdate) {
+  const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: false })
+  // The process checks authorization explicitly and keeps SDK diagnostics out of its output.
+  client.onError.add(() => {})
+  if (onUpdate) client.onUpdate.add(onUpdate)
+  const verify = async () => {
+    const [user] = await client.call({ _: 'users.getUsers', id: [{ _: 'inputUserSelf' }] },
+      { abortSignal: AbortSignal.timeout(15_000) })
+    if (user?._ !== 'user') throw new Error('Telegram did not confirm the bot identity')
+    return { id: user.id, isBot: user.bot === true, username: user.username }
+  }
+  try {
+    await client.importSession(packet.session)
+    // An imported permanent key can let mtcute queue a frame before its temporary key is bound.
+    const signal = AbortSignal.timeout(15_000)
+    await new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason)
+      signal.addEventListener('abort', abort, { once: true })
+      const connected = Promise.all([client.connect(), boundTemporaryKeys.get(client)])
+      connected.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+    })
+    return {
+      bot: await verify(),
+      verify,
+      activate: () => client.startUpdatesLoop(),
+      close: () => client.destroy()
+    }
+  } catch (error) {
+    await client.destroy()
+    throw error
+  }
+}

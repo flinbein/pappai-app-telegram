@@ -1,0 +1,81 @@
+{
+  "options": {
+    "authorizerAppId": {
+      "type": "text",
+      "label": "Telegram authorizer APP ID",
+      "required": true
+    },
+    "botToken": {
+      "type": "text",
+      "label": "Telegram bot token",
+      "required": true,
+      "secret": true
+    }
+  },
+  "run": {
+    "main": {
+      "settings": {
+        "rpc": {
+          "command": "node",
+          "args": [
+            "src/bot.mjs"
+          ],
+          "env": {
+            "TELEGRAM_AUTHORIZER_APP_ID": {
+              "from": "options",
+              "select": "/authorizerAppId"
+            },
+            "TELEGRAM_BOT_TOKEN": {
+              "from": "options",
+              "select": "/botToken"
+            }
+          }
+        },
+        "features": {
+          "telegram.bot.getStatus": {
+            "type": "method",
+            "version": "1",
+            "description": "Inspect the bot connection and authorization state.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.bot.reauthorize": {
+            "type": "method",
+            "version": "1",
+            "description": "Request and validate a replacement Telegram session.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.bot.statusChanged": {
+            "type": "event",
+            "version": "1",
+            "description": "The bot connection or authorization state changed."
+          }
+        }
+      },
+      "executors": {
+        "mode": "persistent",
+        "idleTimeoutMs": null
+      }
+    }
+  },
+  "subscriptions": [
+    {
+      "node": ".",
+      "events": [
+        "$.node.init",
+        "$.lifecycle.statusChanged",
+        "$.app.restarted",
+        "$.app.executors.failed"
+      ]
+    }
+  ]
+}
