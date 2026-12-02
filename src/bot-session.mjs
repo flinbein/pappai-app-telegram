@@ -122,6 +122,7 @@ export function createBotConnection({ store, requestSession, connect, onStatus =
   }
   return {
     status, start, reauthorize, check,
+    get messages() { return state === 'ready' ? active?.messages : undefined },
     async stop() {
       stopping = true
       await operation

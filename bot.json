@@ -58,6 +58,594 @@
             "type": "event",
             "version": "1",
             "description": "The bot connection or authorization state changed."
+          },
+          "telegram.message.get": {
+            "type": "method",
+            "version": "1",
+            "description": "Read a Telegram message by its chat and ID. Check the message topic when provided.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.send": {
+            "type": "method",
+            "version": "1",
+            "description": "Send text to a Telegram chat or reply within a verified topic.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "entities": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "bold",
+                            "italic",
+                            "underline",
+                            "strikethrough",
+                            "spoiler",
+                            "code",
+                            "pre",
+                            "textLink"
+                          ]
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 8192
+                        },
+                        "length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "offset",
+                        "length"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "buttons": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "callback"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.created": {
+            "type": "event",
+            "version": "1",
+            "description": "A bounded summary of a new Telegram message.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "origin": {
+                    "enum": [
+                      "telegram",
+                      "pappai"
+                    ]
+                  },
+                  "message": {
+                    "type": "object",
+                    "properties": {
+                      "messageId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "sentAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "editedAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "outgoing": {
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "enum": [
+                          "text",
+                          "media",
+                          "rich",
+                          "service"
+                        ]
+                      },
+                      "hasFiles": {
+                        "type": "boolean"
+                      },
+                      "sender": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "user",
+                              "chat"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "replyToMessageId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "truncated": {
+                        "const": true
+                      },
+                      "length": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "messageId",
+                      "sentAt",
+                      "outgoing",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "origin",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
         }
       },

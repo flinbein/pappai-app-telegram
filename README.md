@@ -22,7 +22,15 @@ Example permissions for the bot APP with an authorizer node ID of `telegram-auth
 
 Use `telegram.bot.getStatus` to inspect the connection. When Telegram invalidates the saved authorization, a caller with permission can use `telegram.bot.reauthorize`. Restart the APP after changing its options so the process reads the current values.
 
-The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep the pappai private temporary root backed by a persistent volume to preserve the session across controller replacement. The current bootstrap starts the mtcute update loop. Message features and recovery of update gaps across process restarts are later work.
+The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep the pappai private temporary root backed by a persistent volume to preserve the session across controller replacement. The current bootstrap starts the mtcute update loop. Recovery of update gaps across process restarts is later work.
+
+## Chat
+
+- `telegram.message.created` publishes a bounded plain-text and metadata summary.
+- `telegram.message.get` reads an ordinary message by chat ID and message ID.
+- `telegram.message.send` sends text and can reply to a message in a verified topic. Text formatting and inline URL and callback buttons are supported. Answering callback queries is later work.
+
+Use decimal strings for chat IDs. A topic-specific grant requires a `topicId` and fixes its value in both method and event permissions. The bot checks the Telegram message's actual chat and topic before returning it or replying. Use `topicId: 1` for General in a forum supergroup.
 
 ## Test
 

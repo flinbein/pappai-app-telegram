@@ -2,6 +2,7 @@ import { createSessionStore } from './bootstrap.mjs'
 import { createBotConnection } from './bot-session.mjs'
 import { requestSession, runBotProcess } from './pappai.mjs'
 import { connectBot } from './telegram.mjs'
+import { createMessagePublisher } from './messages.mjs'
 
 const authorizerId = process.env.TELEGRAM_AUTHORIZER_APP_ID
 const token = process.env.TELEGRAM_BOT_TOKEN
@@ -10,12 +11,15 @@ try {
   await runBotProcess({
     input: process.stdin,
     output: process.stdout,
-    createConnection: onStatus => createBotConnection({
-      store: createSessionStore('/tmp/pappai-telegram'),
-      requestSession: () => requestSession({ authorizerId, token }),
-      connect: connectBot,
-      onStatus
-    })
+    createConnection(onStatus, publish) {
+      const publishMessage = createMessagePublisher(publish)
+      return createBotConnection({
+        store: createSessionStore('/tmp/pappai-telegram'),
+        requestSession: () => requestSession({ authorizerId, token }),
+        connect: packet => connectBot(packet, { publishMessage }),
+        onStatus
+      })
+    }
   })
 } catch {
   process.stderr.write('Telegram bot process stopped with an error.\n')

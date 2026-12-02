@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcute/node'
+import { createMessageMethods } from './messages.mjs'
 
 class QuietPlatform extends NodePlatform {
   getDefaultLogLevel() { return 0 }
@@ -48,11 +49,14 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
   return client
 }
 
-export async function connectBot(packet, onUpdate) {
-  const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: false })
+export async function connectBot(packet, { onUpdate, publishMessage = () => {}, receiveUpdates = true } = {}) {
+  const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: !receiveUpdates })
   // The process checks authorization explicitly and keeps SDK diagnostics out of its output.
   client.onError.add(() => {})
   if (onUpdate) client.onUpdate.add(onUpdate)
+  client.onUpdate.add(({ name, data }) => {
+    if (name === 'new_message' && !data.isScheduled) publishMessage(data, 'telegram')
+  })
   const verify = async () => {
     const [user] = await client.call({ _: 'users.getUsers', id: [{ _: 'inputUserSelf' }] },
       { abortSignal: AbortSignal.timeout(15_000) })
@@ -71,6 +75,7 @@ export async function connectBot(packet, onUpdate) {
     })
     return {
       bot: await verify(),
+      messages: createMessageMethods(client, publishMessage),
       verify,
       activate: () => client.startUpdatesLoop(),
       close: () => client.destroy()

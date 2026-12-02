@@ -48,9 +48,9 @@ try {
   step = 'reopen the transferred session'
   let markUpdate
   const received = new Promise(resolve => { markUpdate = resolve })
-  connection = await connectBot(session, update => {
+  connection = await connectBot(session, { onUpdate: update => {
     if (update.name === 'new_message') markUpdate()
-  })
+  } })
   assert.equal(String(connection.bot.id), session.botId)
   await connection.activate()
   console.log('Bot restored the session without the API hash.')

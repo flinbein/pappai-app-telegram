@@ -33,10 +33,9 @@ export async function runBotProcess({ input, output, createConnection }) {
   const send = record => {
     if (alive) output.write(JSON.stringify(record) + '\n')
   }
-  const connection = createConnection(({ state, bot }) => send({
-    id: randomUUID(), method: 'publish',
-    params: { event: 'telegram.bot.statusChanged', data: { state, bot, occurredAt: new Date().toISOString() } }
-  }))
+  const publish = (event, data) => send({ id: randomUUID(), method: 'publish', params: { event, data } })
+  const connection = createConnection(({ state, bot }) => publish('telegram.bot.statusChanged',
+    { state, bot, occurredAt: new Date().toISOString() }), publish)
   const lines = createInterface({ input, crlfDelay: Infinity })
   const reply = async line => {
     let record
@@ -46,6 +45,11 @@ export async function runBotProcess({ input, output, createConnection }) {
       if (record.method === 'telegram.bot.getStatus') send({ id: record.id, result: connection.status() })
       else if (record.method === 'telegram.bot.reauthorize') {
         send({ id: record.id, result: await connection.reauthorize() })
+      } else if (record.method === 'telegram.message.get' || record.method === 'telegram.message.send') {
+        const action = record.method === 'telegram.message.get' ? 'get' : 'send'
+        const methods = connection.messages
+        const result = methods ? await methods[action](record.data) : { ok: false, code: 'not_ready' }
+        send({ id: record.id, result })
       } else send({ id: record.id, error: { message: 'Unknown method' } })
     } catch {
       send({ id: record.id, error: { message: 'Telegram operation failed' } })
