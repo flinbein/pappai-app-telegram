@@ -83,3 +83,54 @@ test('persistent pappai process serves status and reauthorize through JSON lines
   ])
   assert.equal(messages[0].params.event, 'telegram.bot.statusChanged')
 })
+
+test('bot process correlates delegation replies and uses trusted caller/APP IDs for retry', async () => {
+  const input = new PassThrough()
+  const output = new PassThrough()
+  const frames = []
+  const pending = new Map()
+  const result = id => new Promise(resolve => pending.set(id, resolve))
+  const deliver = record => input.write(JSON.stringify(record) + '\n')
+  output.on('data', bytes => {
+    const frame = JSON.parse(bytes.toString())
+    if (frame.method) frames.push(frame)
+    if (frame.method === 'me') deliver({ id: frame.id, result: { id: 'my-app' } })
+    if (frame.method === 'files.copy') deliver({ id: frame.id, result: { bytesCopied: 8 } })
+    pending.get(frame.id)?.(frame.result)
+  })
+  const done = runBotProcess({
+    input, output,
+    createConnection() {
+      return {
+        async start() {}, async stop() {},
+        messages: {
+          async send(data, context) {
+            assert.equal(context.appId, 'my-app')
+            assert.equal(context.callerId, 'trusted-origin')
+            assert.equal(context.callId, 'follow-up')
+            assert.equal(data.retryOfCallId, 'first')
+            return { ok: true }
+          },
+          media: { async download(data, context) {
+            const copied = await context.copyFile({
+              callId: context.callId, from: { self: '/tmp/attachment' }, to: { caller: data.destinationPath }
+            })
+            return { ok: true, bytesWritten: copied.bytesCopied }
+          } }
+        }
+      }
+    }
+  })
+  const sent = result('follow-up')
+  const download = result('download')
+  deliver({ id: 'follow-up', from: 'trusted-origin', method: 'telegram.message.send', data: { retryOfCallId: 'first' } })
+  deliver({ id: 'download', from: 'reader', method: 'telegram.media.download', data: { destinationPath: '/files/out.bin' } })
+  assert.deepEqual(await sent, { ok: true })
+  assert.deepEqual(await download, { ok: true, bytesWritten: 8 })
+  assert.deepEqual(frames.map(frame => frame.method), ['me', 'files.copy'])
+  assert.deepEqual(frames[1].params, {
+    callId: 'download', from: { self: '/tmp/attachment' }, to: { caller: '/files/out.bin' }
+  })
+  input.end()
+  await done
+})

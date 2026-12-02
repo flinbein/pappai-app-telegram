@@ -1,6 +1,11 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { randomId as deriveRandomId } from './retry.mjs'
 import { BotKeyboard, getMarkedPeerId } from '@mtcute/node'
 
 const created = 'telegram.message.created'
+const edited = 'telegram.message.edited'
+const callbackTtlMs = 60_000
+const diceEmojis = new Set(['🎲', '🎯', '🏀', '⚽', '🎳', '🎰'])
 const maxEventBytes = 10 * 1024
 const fileMedia = new Set([
   'messageMediaPhoto', 'messageMediaDocument', 'messageMediaPaidMedia'
@@ -45,6 +50,31 @@ function topicId(message) {
   return 1
 }
 
+function richSummary(rich) {
+  function textOf(node, depth = 0) {
+    if (!node || depth > 64) return ''
+    if (node._ === 'textPlain') return node.text
+    if (node._ === 'textConcat') return (node.texts ?? []).map(item => textOf(item, depth + 1)).join('')
+    if (node._ === 'pageCaption') return [node.text, node.credit].map(item => textOf(item, depth + 1)).filter(Boolean).join('\n')
+    return textOf(node.text, depth + 1)
+  }
+
+  function blockText(block, depth = 0) {
+    if (!block || depth > 64) return ''
+    const parts = [textOf(block.title), textOf(block.text), textOf(block.author)]
+    for (const child of block.blocks ?? block.items ?? []) parts.push(blockText(child, depth + 1))
+    if (block.cover) parts.push(blockText(block.cover, depth + 1))
+    for (const row of block.rows ?? []) {
+      parts.push((row.cells ?? []).map(cell => textOf(cell.text)).filter(Boolean).join('\t'))
+    }
+    parts.push(textOf(block.caption))
+    return parts.filter(Boolean).join('\n')
+  }
+
+  const blocks = rich.blocks.map(block => ({ type: block._, text: blockText(block) }))
+  return { text: blocks.map(block => block.text).filter(Boolean).join('\n'), blocks }
+}
+
 function snapshot(message, includeEntities) {
   const raw = message?.raw
   if (!raw || !['message', 'messageService'].includes(raw._) || !identifier(raw.id)) return
@@ -53,6 +83,7 @@ function snapshot(message, includeEntities) {
   if (!chatId || Number.isNaN(time.getTime())) return
   const topic = topicId(message)
   const isService = raw._ === 'messageService'
+  const rich = raw.richMessage?._ === 'richMessage' ? richSummary(raw.richMessage) : undefined
   const isRich = raw.richMessage != null
   const isMedia = raw.media != null && !['messageMediaEmpty', 'messageMediaWebPage'].includes(raw.media._)
   const kind = isService ? 'service' : isRich ? 'rich' : isMedia ? 'media' : 'text'
@@ -60,14 +91,16 @@ function snapshot(message, includeEntities) {
   const reply = raw.replyTo
   const output = {
     messageId: raw.id, sentAt: time.toISOString(), outgoing: Boolean(raw.out), kind,
-    ...(!isRich && { hasFiles: fileMedia.has(raw.media?._) }),
+    hasFiles: isRich ? Boolean(raw.richMessage.photos?.length || raw.richMessage.documents?.length) : fileMedia.has(raw.media?._),
+    ...(raw.media?._ === 'messageMediaDice' && typeof raw.media.emoticon === 'string' && { dice: { emoji: raw.media.emoticon, value: raw.media.value } }),
     ...(raw.editDate && { editedAt: new Date(raw.editDate * 1000).toISOString() }),
     ...(sender && { sender: { type: raw.fromId._ === 'peerUser' ? 'user' : 'chat', id: sender } }),
     ...(reply?._ === 'messageReplyHeader' && identifier(reply.replyToMsgId) &&
       (!reply.replyToPeerId || peerId(reply.replyToPeerId) === chatId) && { replyToMessageId: reply.replyToMsgId }),
-    ...(!isService && typeof raw.message === 'string' && { text: raw.message })
+    ...(!isService && typeof raw.message === 'string' && { text: rich?.text ?? raw.message }),
+    ...(includeEntities && rich && { rich: { blocks: rich.blocks } })
   }
-  if (includeEntities && raw.entities?.length) {
+  if (includeEntities && !isRich && raw.entities?.length) {
     const entities = raw.entities.flatMap(entity => {
       const type = entityTypes.get(entity._)
       if (!type) return []
@@ -81,10 +114,14 @@ function snapshot(message, includeEntities) {
 
 export function createMessagePublisher(publish) {
   const sent = new Set()
-  return (telegramMessage, origin) => {
+  return (telegramMessage, origin, event = created) => {
     const data = snapshot(telegramMessage, false)
     if (!data) return
-    const key = data.chatId + '/' + data.message.messageId
+    const key = JSON.stringify([event, data.chatId, data.message.messageId,
+      event === edited && createHash('sha256').update(JSON.stringify([
+        data.message.editedAt, data.message.text, telegramMessage.raw.entities, telegramMessage.raw.replyMarkup,
+        telegramMessage.raw.richMessage
+      ])).digest('hex')])
     if (sent.has(key)) return
     const message = data.message
     if (message.text !== undefined) {
@@ -96,22 +133,25 @@ export function createMessagePublisher(publish) {
           message.length = characters.length
           message.truncated = true
         }
-        if (Buffer.byteLength(JSON.stringify({ event: created, data: { ...data, origin } })) <= maxEventBytes) break
+        if (Buffer.byteLength(JSON.stringify({ event, data: { ...data, origin } })) <= maxEventBytes) break
         if (limit === 0) return
         limit = Math.floor(limit / 2)
       }
     }
-    publish(created, { ...data, origin })
+    publish(event, { ...data, origin })
     sent.add(key)
     if (sent.size > 4096) sent.delete(sent.values().next().value)
   }
 }
 
 const fail = code => ({ ok: false, code })
-function telegramFailure(error, fallback) {
+export function telegramFailure(error, fallback) {
   const reason = error?.text ?? ''
-  const wait = /^(?:FLOOD|SLOWMODE)_WAIT_(\d+)$/.exec(reason)
-  if (wait) return { ...fail('rate_limited'), retryAfterSeconds: Number(wait[1]) }
+  const wait = /^(?:FLOOD|SLOWMODE)_WAIT_(\d+|%d)$/.exec(reason)
+  if (wait) {
+    const seconds = Number(error.seconds ?? wait[1])
+    return { ...fail('rate_limited'), ...(identifier(seconds) && { retryAfterSeconds: seconds }) }
+  }
   if (/^(?:CHAT_WRITE_FORBIDDEN|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|USER_IS_BLOCKED|CHAT_ADMIN_REQUIRED)$/.test(reason)) {
     return fail('telegram_forbidden')
   }
@@ -129,7 +169,7 @@ function splitsPair(text, index) {
     /[\uD800-\uDBFF]/.test(text[index - 1]) && /[\uDC00-\uDFFF]/.test(text[index])
 }
 
-function formatText(text, entities) {
+export function formatText(text, entities) {
   if (typeof text !== 'string' || text.length === 0 || [...text].length > 4096) throw Error()
   if (entities === undefined) return text
   if (!Array.isArray(entities) || entities.length > 100) throw Error()
@@ -149,10 +189,10 @@ function formatText(text, entities) {
   }) }
 }
 
-function inlineButtons(buttons) {
+export function inlineButtons(buttons, clear = false) {
   if (buttons === undefined) return
   if (!Array.isArray(buttons) || buttons.length > 20) throw Error()
-  if (buttons.length === 0) return
+  if (buttons.length === 0 && !clear) return
   return BotKeyboard.inline(buttons.map(row => {
     if (!Array.isArray(row) || row.length < 1 || row.length > 8) throw Error()
     return row.map(({ type, text, data, url }) => {
@@ -164,73 +204,244 @@ function inlineButtons(buttons) {
   }))
 }
 
-export function createMessageMethods(client, publish) {
+export function createMessageMethods(client, publish, { botId, emit = () => {}, describeAttachments = () => [] } = {}) {
+  const callbacks = new Map()
+  const deletions = new Map()
+
+  function validAddress(address) {
+    return parseChatId(address?.chatId) !== undefined &&
+      (address.topicId === undefined || identifier(address.topicId))
+  }
+
   async function find(address, id) {
+    if (!validAddress(address) || !identifier(id)) return
     const [found] = await client.getMessages(Number(address.chatId), [id])
     if (found?.raw.id !== id || peerId(found.raw.peerId) !== address.chatId) return
     if (address.topicId !== undefined && topicId(found) !== address.topicId) return
     return found
   }
 
+  function resultFor(found) {
+    const normalized = snapshot(found, true)
+    if (!normalized) return
+    const { message, ...fields } = normalized
+    const attachments = describeAttachments(found)
+    if (attachments.length) message.attachments = attachments
+    return { ok: true, message: { ...fields, ...message } }
+  }
+
+  async function prepareSend(address) {
+    if (!validAddress(address) ||
+        (address.replyToMessageId !== undefined && !identifier(address.replyToMessageId))) return fail('invalid_input')
+    const chat = Number(address.chatId)
+    let replyId = address.replyToMessageId
+    let topic = address.topicId
+    try {
+      if (replyId !== undefined) {
+        const message = await find(address, replyId)
+        if (!message) return fail('message_unavailable')
+        topic ??= topicId(message)
+      } else if (topic === 1) {
+        const peer = await client.getChat(chat)
+        if (String(peer.id) !== address.chatId || !peer.isForum) return fail('message_unavailable')
+      } else if (topic !== undefined) {
+        const root = await find(address, topic)
+        if (root?.raw.action?._ !== 'messageActionTopicCreate') return fail('message_unavailable')
+        replyId = topic
+      }
+    } catch (error) {
+      return telegramFailure(error, 'message_unavailable')
+    }
+    const threadId = topic && topic !== 1 && topic !== replyId ? topic : undefined
+    return { ok: true, chat, topicId: topic, options: { replyTo: replyId, threadId } }
+  }
+
+  async function prepareEdit(address) {
+    if (!validAddress(address) || !identifier(address.messageId)) return fail('invalid_input')
+    try {
+      const found = await find(address, address.messageId)
+      if (found?.raw._ !== 'message' || !found.raw.out) return fail('message_unavailable')
+      return { ok: true, chat: Number(address.chatId), found, topicId: topicId(found) }
+    } catch (error) {
+      return telegramFailure(error, 'message_unavailable')
+    }
+  }
+
+  async function complete(address, found, topic, event, publishResult) {
+    if (peerId(found?.raw.peerId) !== address.chatId ||
+        (event === edited && found.raw.id !== address.messageId)) return fail('outcome_unknown')
+    // A short response can omit the forum flag, including replies to a topic's root.
+    if (topic !== undefined && topicId(found) !== topic) {
+      found = await find({ ...address, topicId: topic }, found.raw.id)
+    }
+    const result = resultFor(found)
+    if (!result) return fail('outcome_unknown')
+    if (typeof publishResult === 'function') publishResult(found)
+    else if (publishResult) publish(found, 'pappai', event)
+    return result
+  }
+
+  function deleted(address, origin) {
+    // IDs in basic groups and private chats share the same sequence.
+    const scope = Number(address.chatId) < -1e12 ? address.chatId : ''
+    const key = scope + '/' + address.messageId
+    const rank = address.topicId !== undefined ? 2 : address.chatId !== undefined ? 1 : 0
+    if ((deletions.get(key) ?? -1) >= rank) return
+    deletions.set(key, rank)
+    if (deletions.size > 4096) deletions.delete(deletions.keys().next().value)
+    if (address.chatId === undefined) emit('telegram.message.deletedUnresolved', { messageId: address.messageId })
+    else emit('telegram.message.deleted', { ...address, occurredAt: new Date().toISOString(), origin })
+  }
+
+  async function recordCallback(query) {
+    const raw = query?.raw
+    if (raw?._ !== 'updateBotCallbackQuery') return
+    const chatId = peerId(raw.peer)
+    if (!chatId || !identifier(raw.msgId) || !Number.isSafeInteger(raw.userId)) return
+    const now = Date.now()
+    const address = { chatId, messageId: raw.msgId }
+    const found = await find(address, raw.msgId).catch(() => undefined)
+    const topic = found && topicId(found)
+    if (Date.now() >= now + callbackTtlMs) return
+    if (topic !== undefined) address.topicId = topic
+    for (const [id, entry] of callbacks) {
+      if (entry.expiresAt <= now) callbacks.delete(id)
+    }
+    if (callbacks.size >= 4096) callbacks.delete(callbacks.keys().next().value)
+    const callbackId = randomUUID()
+    callbacks.set(callbackId, { address, nativeId: query.id, expiresAt: now + callbackTtlMs })
+    const data = {}
+    if (query.data instanceof Uint8Array && query.data.byteLength <= 64) {
+      data.dataBase64 = Buffer.from(query.data).toString('base64')
+      try { data.data = new TextDecoder('utf-8', { fatal: true }).decode(query.data) } catch { /* Binary data. */ }
+    }
+    emit('telegram.callback.received', {
+      ...address, ...data, callbackId, userId: String(raw.userId), receivedAt: new Date(now).toISOString()
+    })
+  }
+
+  const completeSend = (address, message, topic, publishResult = true) => complete(address, message, topic, created, publishResult)
+  const completeEdit = (address, message, topic) => complete(address, message, topic, edited, true)
+  const randomId = (operation, address, context, payload) => deriveRandomId(botId, operation, address, context, payload)
+
   return {
+    find, prepareSend, prepareEdit, completeSend, completeEdit, randomId,
+    async handleUpdate({ name, data }) {
+      if (name === 'new_message' && !data.isScheduled) publish(data, 'telegram')
+      if (name === 'edit_message' && !data.isScheduled) publish(data, 'telegram', edited)
+      if (name === 'callback_query') await recordCallback(data)
+      if (name === 'delete_message') {
+        const chatId = data.channelId == null ? undefined : String(data.channelId)
+        for (const messageId of data.messageIds) {
+          if (identifier(messageId)) deleted({ messageId, ...(chatId !== undefined && { chatId }) }, 'telegram')
+        }
+      }
+    },
     async get(address) {
-      if (parseChatId(address?.chatId) === undefined || !identifier(address.messageId) ||
-          (address.topicId !== undefined && !identifier(address.topicId))) return fail('invalid_input')
+      if (!validAddress(address) || !identifier(address.messageId)) return fail('invalid_input')
       try {
-        const found = await find(address, address.messageId)
-        const normalized = snapshot(found, true)
-        if (!normalized) return fail('message_unavailable')
-        const { message, ...fields } = normalized
-        return { ok: true, message: { ...fields, ...message } }
+        return resultFor(await find(address, address.messageId)) ?? fail('message_unavailable')
       } catch (error) {
         return telegramFailure(error, 'message_unavailable')
       }
     },
-    async send(address) {
-      const numericChat = parseChatId(address?.chatId)
-      if (numericChat === undefined || (address.topicId !== undefined && !identifier(address.topicId)) ||
-          (address.replyToMessageId !== undefined && !identifier(address.replyToMessageId))) return fail('invalid_input')
-      let formatted, markup
+    async send(address, context) {
+      const destination = await prepareSend(address)
+      if (!destination.ok) return destination
+      let text, replyMarkup, id
       try {
-        formatted = formatText(address.text, address.entities)
-        markup = inlineButtons(address.buttons)
+        text = formatText(address.text, address.entities)
+        replyMarkup = inlineButtons(address.buttons)
+        id = randomId('send', { ...address, topicId: destination.topicId }, context, { text, replyMarkup })
       } catch {
         return fail('invalid_input')
       }
-      let replyId = address.replyToMessageId
-      let topic = address.topicId
       try {
-        if (replyId !== undefined) {
-          const message = await find(address, replyId)
-          if (!message) return fail('message_unavailable')
-          topic = topic ?? topicId(message)
-        } else if (topic === 1) {
-          const chat = await client.getChat(numericChat)
-          if (String(chat.id) !== address.chatId || !chat.isForum) return fail('message_unavailable')
-        } else if (topic !== undefined) {
-          const root = await find(address, topic)
-          if (root?.raw.action?._ !== 'messageActionTopicCreate') return fail('message_unavailable')
-          replyId = topic
-        }
-      } catch (error) {
-        return telegramFailure(error, 'message_unavailable')
-      }
-      const threadId = topic && topic !== 1 && topic !== replyId ? topic : undefined
-      try {
-        let result = await client.sendText(numericChat, formatted, {
-          replyTo: replyId, threadId, replyMarkup: markup, abortSignal: AbortSignal.timeout(20_000)
+        const timeout = AbortSignal.timeout(20_000)
+        const abortSignal = context?.signal ? AbortSignal.any([context.signal, timeout]) : timeout
+        abortSignal.throwIfAborted()
+        const result = await client.sendText(destination.chat, text, {
+          ...destination.options, replyMarkup, randomId: id, abortSignal
         })
-        if (peerId(result?.raw.peerId) !== address.chatId) return fail('outcome_unknown')
-        // A short send response may lack a forum flag, notably for a direct reply to the topic root.
-        if (topic !== undefined && topicId(result) !== topic) {
-          result = await find({ ...address, topicId: topic }, result.raw.id)
-        }
-        const normalized = snapshot(result, true)
-        if (!normalized) return fail('outcome_unknown')
-        publish(result, 'pappai')
-        const { message, ...fields } = normalized
-        return { ok: true, message: { ...fields, ...message } }
+        return await completeSend(address, result, destination.topicId)
       } catch (error) {
+        return telegramFailure(error, 'outcome_unknown')
+      }
+    },
+    async sendDice(address, context) {
+      const destination = await prepareSend(address)
+      if (!destination.ok) return destination
+      const emoji = address.emoji ?? '🎲'
+      if (!diceEmojis.has(emoji)) return fail('invalid_input')
+      let id
+      try {
+        id = randomId('sendDice', { ...address, topicId: destination.topicId }, context, { emoji })
+      } catch {
+        return fail('invalid_input')
+      }
+      try {
+        const result = await client.sendMedia(destination.chat, { type: 'dice', emoji }, {
+          ...destination.options, randomId: id, abortSignal: AbortSignal.timeout(20_000)
+        })
+        return await completeSend(address, result, destination.topicId)
+      } catch (error) {
+        return telegramFailure(error, 'outcome_unknown')
+      }
+    },
+    async edit(address, context) {
+      const target = await prepareEdit(address)
+      if (!target.ok) return target
+      const raw = target.found.raw
+      if (raw.richMessage || (raw.media && !['messageMediaEmpty', 'messageMediaWebPage'].includes(raw.media._))) {
+        return fail('message_unavailable')
+      }
+      const { text, entities, buttons } = address
+      if ((text === undefined && buttons === undefined) || (text === undefined && entities !== undefined)) {
+        return fail('invalid_input')
+      }
+      let params
+      try {
+        params = { chatId: target.chat, message: address.messageId,
+          text: text === undefined ? undefined : formatText(text, entities),
+          replyMarkup: buttons === undefined ? raw.replyMarkup : inlineButtons(buttons, true) }
+      } catch {
+        return fail('invalid_input')
+      }
+      try {
+        context?.signal?.throwIfAborted()
+        const result = await client.editMessage(params)
+        return await completeEdit(address, result, target.topicId)
+      } catch (error) {
+        if (error?.text === 'MESSAGE_NOT_MODIFIED') return resultFor(target.found)
+        return telegramFailure(error, 'outcome_unknown')
+      }
+    },
+    async delete(address) {
+      const target = await prepareEdit(address)
+      if (!target.ok) return target
+      try {
+        await client.deleteMessagesById(target.chat, [address.messageId], { revoke: true })
+        deleted({ chatId: address.chatId, messageId: address.messageId,
+          ...(target.topicId !== undefined && { topicId: target.topicId }) }, 'pappai')
+        return { ok: true }
+      } catch (error) {
+        return telegramFailure(error, 'outcome_unknown')
+      }
+    },
+    async answerCallback(address) {
+      if (!validAddress(address) || !identifier(address.messageId) || typeof address.callbackId !== 'string' ||
+          (address.text !== undefined && (typeof address.text !== 'string' || [...address.text].length > 200)) ||
+          (address.alert !== undefined && typeof address.alert !== 'boolean')) return fail('invalid_input')
+      const entry = callbacks.get(address.callbackId)
+      if (!entry || entry.expiresAt <= Date.now()) return fail('callback_expired')
+      if (entry.address.chatId !== address.chatId || entry.address.messageId !== address.messageId ||
+          (address.topicId !== undefined && entry.address.topicId !== address.topicId)) return fail('message_unavailable')
+      callbacks.delete(address.callbackId)
+      try {
+        await client.answerCallbackQuery(entry.nativeId, { text: address.text, alert: address.alert, cacheTime: 0 })
+        return { ok: true }
+      } catch (error) {
+        if (['QUERY_ID_INVALID', 'BOT_RESPONSE_TIMEOUT'].includes(error?.text)) return fail('callback_expired')
         return telegramFailure(error, 'outcome_unknown')
       }
     }

@@ -16,7 +16,7 @@ try {
       return createBotConnection({
         store: createSessionStore('/tmp/pappai-telegram'),
         requestSession: () => requestSession({ authorizerId, token }),
-        connect: packet => connectBot(packet, { publishMessage }),
+        connect: packet => connectBot(packet, { publishMessage, publish }),
         onStatus
       })
     }

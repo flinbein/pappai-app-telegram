@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcute/node'
-import { createMessageMethods } from './messages.mjs'
+import { createMessageMethods, formatText, inlineButtons, telegramFailure } from './messages.mjs'
+import { createMediaMethods, describeAttachments } from './media-download.mjs'
+import { createMediaSendMethods } from './media-send.mjs'
 
 class QuietPlatform extends NodePlatform {
   getDefaultLogLevel() { return 0 }
@@ -49,18 +51,16 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
   return client
 }
 
-export async function connectBot(packet, { onUpdate, publishMessage = () => {}, receiveUpdates = true } = {}) {
+export async function connectBot(packet, { onUpdate, publishMessage = () => {}, publish = () => {}, receiveUpdates = true } = {}) {
   const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: !receiveUpdates })
   // The process checks authorization explicitly and keeps SDK diagnostics out of its output.
   client.onError.add(() => {})
   if (onUpdate) client.onUpdate.add(onUpdate)
-  client.onUpdate.add(({ name, data }) => {
-    if (name === 'new_message' && !data.isScheduled) publishMessage(data, 'telegram')
-  })
   const verify = async () => {
     const [user] = await client.call({ _: 'users.getUsers', id: [{ _: 'inputUserSelf' }] },
       { abortSignal: AbortSignal.timeout(15_000) })
     if (user?._ !== 'user') throw new Error('Telegram did not confirm the bot identity')
+    await client._client.storage.self.storeFrom(user)
     return { id: user.id, isBot: user.bot === true, username: user.username }
   }
   try {
@@ -73,9 +73,17 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
       const connected = Promise.all([client.connect(), boundTemporaryKeys.get(client)])
       connected.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
     })
+    const bot = await verify()
+    const messages = createMessageMethods(client, publishMessage, {
+      botId: String(bot.id), emit: publish, describeAttachments
+    })
+    client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+    const outgoing = createMediaSendMethods(client, {
+      ...messages, formatText, formatButtons: inlineButtons, telegramFailure, publish: publishMessage
+    })
     return {
-      bot: await verify(),
-      messages: createMessageMethods(client, publishMessage),
+      bot,
+      messages: { ...messages, ...outgoing, media: createMediaMethods(client, messages.find) },
       verify,
       activate: () => client.startUpdatesLoop(),
       close: () => client.destroy()

@@ -205,6 +205,103 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           }
                         },
                         "required": [
@@ -370,6 +467,16 @@
                         ]
                       }
                     }
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
                   }
                 },
                 "required": [
@@ -494,6 +601,103 @@
                                 "length"
                               ],
                               "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
                             }
                           }
                         },
@@ -627,6 +831,26 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 2147483647
+                      },
+                      "dice": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "emoji": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 64
+                          }
+                        },
+                        "required": [
+                          "emoji",
+                          "value"
+                        ]
                       }
                     },
                     "required": [
@@ -642,6 +866,3374 @@
                   "chatId",
                   "origin",
                   "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.message.edit": {
+            "type": "method",
+            "version": "1",
+            "description": "Edit the bot’s text or inline keyboard after checking the message address.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "entities": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "bold",
+                            "italic",
+                            "underline",
+                            "strikethrough",
+                            "spoiler",
+                            "code",
+                            "pre",
+                            "textLink"
+                          ]
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 8192
+                        },
+                        "length": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "offset",
+                        "length"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "buttons": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "callback"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.delete": {
+            "type": "method",
+            "version": "1",
+            "description": "Delete a message sent by the bot for everyone after checking its address.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.callback.answer": {
+            "type": "method",
+            "version": "1",
+            "description": "Answer a recent callback matching this chat, message and optional topic.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "callbackId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 36
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 200
+                  },
+                  "alert": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "callbackId"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.edited": {
+            "type": "event",
+            "version": "1",
+            "description": "A Telegram message was edited.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "origin": {
+                    "enum": [
+                      "telegram",
+                      "pappai"
+                    ]
+                  },
+                  "message": {
+                    "type": "object",
+                    "properties": {
+                      "messageId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "sentAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "editedAt": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "outgoing": {
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "enum": [
+                          "text",
+                          "media",
+                          "rich",
+                          "service"
+                        ]
+                      },
+                      "hasFiles": {
+                        "type": "boolean"
+                      },
+                      "sender": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "user",
+                              "chat"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "replyToMessageId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "truncated": {
+                        "const": true
+                      },
+                      "length": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "dice": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "emoji": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 64
+                          }
+                        },
+                        "required": [
+                          "emoji",
+                          "value"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "messageId",
+                      "sentAt",
+                      "outgoing",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "origin",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.message.deleted": {
+            "type": "event",
+            "version": "1",
+            "description": "A Telegram message was deleted from a known chat.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "origin": {
+                    "enum": [
+                      "telegram",
+                      "pappai"
+                    ]
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "occurredAt",
+                  "origin"
+                ]
+              }
+            }
+          },
+          "telegram.message.deletedUnresolved": {
+            "type": "event",
+            "version": "1",
+            "description": "Telegram confirmed a deletion without identifying the chat.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "messageId"
+                ]
+              }
+            }
+          },
+          "telegram.callback.received": {
+            "type": "event",
+            "version": "1",
+            "description": "A user pressed a callback button on a message in an ordinary Telegram chat.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "callbackId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 36
+                  },
+                  "userId": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,15}$"
+                  },
+                  "receivedAt": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "dataBase64": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 88
+                  },
+                  "data": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "callbackId",
+                  "userId",
+                  "receivedAt"
+                ]
+              }
+            }
+          },
+          "telegram.message.sendDice": {
+            "type": "method",
+            "version": "1",
+            "description": "Roll Telegram dice with a retryable send ID.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "emoji": {
+                    "enum": [
+                      "🎲",
+                      "🎯",
+                      "🏀",
+                      "⚽",
+                      "🎳",
+                      "🎰"
+                    ]
+                  }
+                },
+                "required": [
+                  "chatId"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.media.download": {
+            "type": "method",
+            "version": "1",
+            "description": "Download a message attachment to a caller file authorized by delegation.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "attachmentId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-zA-Z_-]{43}$"
+                  },
+                  "destinationPath": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 4096,
+                    "pattern": "^/"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "destinationPath"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "bytesWritten": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "bytesWritten"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.media.stream": {
+            "type": "method",
+            "version": "1",
+            "description": "Stream one confirmed message attachment as raw stdout bytes.",
+            "pipe": true,
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "attachmentId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-zA-Z_-]{43}$"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ]
+              }
+            }
+          },
+          "telegram.message.sendMedia": {
+            "type": "method",
+            "version": "1",
+            "description": "Send media read from a caller file authorized by delegation.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "media": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "photo"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "spoiler": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "document"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "audio"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "duration": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "performer": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "voice"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "duration": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "waveform": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 31
+                            }
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "video"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "duration": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "supportsStreaming": {
+                            "type": "boolean"
+                          },
+                          "spoiler": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "animation"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "duration": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "supportsStreaming": {
+                            "type": "boolean"
+                          },
+                          "spoiler": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "videoNote"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "duration": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "sticker"
+                          },
+                          "source": {
+                            "$ref": "#/$defs/source"
+                          },
+                          "caption": {
+                            "$ref": "#/$defs/caption"
+                          },
+                          "fileName": {
+                            "$ref": "#/$defs/fileName"
+                          },
+                          "mimeType": {
+                            "$ref": "#/$defs/mimeType"
+                          },
+                          "isAnimated": {
+                            "type": "boolean"
+                          },
+                          "alt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "source"
+                        ]
+                      }
+                    ]
+                  },
+                  "buttons": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "callback"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "media"
+                ],
+                "$defs": {
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 4096,
+                        "pattern": "^/"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "path"
+                    ]
+                  },
+                  "caption": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "entities": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "enum": [
+                                "bold",
+                                "italic",
+                                "underline",
+                                "strikethrough",
+                                "spoiler",
+                                "code",
+                                "pre",
+                                "textLink"
+                              ]
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 8192
+                            },
+                            "length": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "offset",
+                            "length"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[\\w.+-]+/[\\w.+-]+$"
+                  }
+                }
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.sendAlbum": {
+            "type": "method",
+            "version": "1",
+            "description": "Send 2 to 10 compatible attachments read from delegated caller files.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 10,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "const": "photo"
+                            },
+                            "source": {
+                              "$ref": "#/$defs/source"
+                            },
+                            "caption": {
+                              "$ref": "#/$defs/caption"
+                            },
+                            "fileName": {
+                              "$ref": "#/$defs/fileName"
+                            },
+                            "mimeType": {
+                              "$ref": "#/$defs/mimeType"
+                            },
+                            "spoiler": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "source"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "const": "video"
+                            },
+                            "source": {
+                              "$ref": "#/$defs/source"
+                            },
+                            "caption": {
+                              "$ref": "#/$defs/caption"
+                            },
+                            "fileName": {
+                              "$ref": "#/$defs/fileName"
+                            },
+                            "mimeType": {
+                              "$ref": "#/$defs/mimeType"
+                            },
+                            "width": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "height": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "duration": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "supportsStreaming": {
+                              "type": "boolean"
+                            },
+                            "spoiler": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "source"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "const": "audio"
+                            },
+                            "source": {
+                              "$ref": "#/$defs/source"
+                            },
+                            "caption": {
+                              "$ref": "#/$defs/caption"
+                            },
+                            "fileName": {
+                              "$ref": "#/$defs/fileName"
+                            },
+                            "mimeType": {
+                              "$ref": "#/$defs/mimeType"
+                            },
+                            "duration": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "performer": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "source"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "const": "document"
+                            },
+                            "source": {
+                              "$ref": "#/$defs/source"
+                            },
+                            "caption": {
+                              "$ref": "#/$defs/caption"
+                            },
+                            "fileName": {
+                              "$ref": "#/$defs/fileName"
+                            },
+                            "mimeType": {
+                              "$ref": "#/$defs/mimeType"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "source"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "items"
+                ],
+                "$defs": {
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 4096,
+                        "pattern": "^/"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "path"
+                    ]
+                  },
+                  "caption": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "entities": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "enum": [
+                                "bold",
+                                "italic",
+                                "underline",
+                                "strikethrough",
+                                "spoiler",
+                                "code",
+                                "pre",
+                                "textLink"
+                              ]
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 8192
+                            },
+                            "length": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "url": {
+                              "type": "string"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "offset",
+                            "length"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[\\w.+-]+/[\\w.+-]+$"
+                  }
+                }
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "messages": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 10,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "chatId": {
+                              "type": "string",
+                              "pattern": "^-?[1-9][0-9]{0,15}$"
+                            },
+                            "topicId": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "messageId": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "sentAt": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "editedAt": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "outgoing": {
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "enum": [
+                                "text",
+                                "media",
+                                "rich",
+                                "service"
+                              ]
+                            },
+                            "hasFiles": {
+                              "type": "boolean"
+                            },
+                            "sender": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "user",
+                                    "chat"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "replyToMessageId": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "entities": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "enum": [
+                                      "bold",
+                                      "italic",
+                                      "underline",
+                                      "strikethrough",
+                                      "spoiler",
+                                      "code",
+                                      "pre",
+                                      "textLink"
+                                    ]
+                                  },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 8192
+                                  },
+                                  "length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 2147483647
+                                  },
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "language": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "offset",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "dice": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "emoji": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 8
+                                },
+                                "value": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 64
+                                }
+                              },
+                              "required": [
+                                "emoji",
+                                "value"
+                              ]
+                            },
+                            "attachments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "attachmentId": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                  },
+                                  "type": {
+                                    "enum": [
+                                      "photo",
+                                      "document"
+                                    ]
+                                  },
+                                  "sizeBytes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "mimeType": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  "fileName": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1024
+                                  },
+                                  "width": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "height": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "attachmentId",
+                                  "type",
+                                  "sizeBytes"
+                                ]
+                              }
+                            },
+                            "rich": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "blocks"
+                              ],
+                              "properties": {
+                                "blocks": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "type",
+                                      "text"
+                                    ],
+                                    "properties": {
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "required": [
+                            "chatId",
+                            "messageId",
+                            "sentAt",
+                            "outgoing",
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "messages"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.sendRich": {
+            "type": "method",
+            "version": "1",
+            "description": "Send a Telegram rich message from Markdown or HTML.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "rich": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "format": {
+                        "enum": [
+                          "markdown",
+                          "html"
+                        ]
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 262144
+                      }
+                    },
+                    "required": [
+                      "format",
+                      "body"
+                    ]
+                  },
+                  "buttons": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "callback"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "rich"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.editRich": {
+            "type": "method",
+            "version": "1",
+            "description": "Edit the bot’s rich message using Markdown or HTML.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "rich": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "format": {
+                        "enum": [
+                          "markdown",
+                          "html"
+                        ]
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 262144
+                      }
+                    },
+                    "required": [
+                      "format",
+                      "body"
+                    ]
+                  },
+                  "buttons": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "callback"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text",
+                              "data"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "rich"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "message": {
+                        "type": "object",
+                        "properties": {
+                          "chatId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,15}$"
+                          },
+                          "topicId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "messageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "sentAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editedAt": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "outgoing": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "text",
+                              "media",
+                              "rich",
+                              "service"
+                            ]
+                          },
+                          "hasFiles": {
+                            "type": "boolean"
+                          },
+                          "sender": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "enum": [
+                                  "user",
+                                  "chat"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^-?[1-9][0-9]{0,15}$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "replyToMessageId": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "enum": [
+                                    "bold",
+                                    "italic",
+                                    "underline",
+                                    "strikethrough",
+                                    "spoiler",
+                                    "code",
+                                    "pre",
+                                    "textLink"
+                                  ]
+                                },
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 8192
+                                },
+                                "length": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 2147483647
+                                },
+                                "url": {
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "offset",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "dice": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "emoji": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8
+                              },
+                              "value": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 64
+                              }
+                            },
+                            "required": [
+                              "emoji",
+                              "value"
+                            ]
+                          },
+                          "attachments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "attachmentId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-zA-Z_-]{43}$"
+                                },
+                                "type": {
+                                  "enum": [
+                                    "photo",
+                                    "document"
+                                  ]
+                                },
+                                "sizeBytes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "mimeType": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                "fileName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1024
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "attachmentId",
+                                "type",
+                                "sizeBytes"
+                              ]
+                            }
+                          },
+                          "rich": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "blocks"
+                            ],
+                            "properties": {
+                              "blocks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "chatId",
+                          "messageId",
+                          "sentAt",
+                          "outgoing",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "message"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.sendStream": {
+            "type": "method",
+            "version": "1",
+            "description": "Send ordinary text with a UTF-8 JSON pipe body and read the result on stdout.",
+            "pipe": true,
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "chatId"
+                ]
+              }
+            }
+          },
+          "telegram.message.editStream": {
+            "type": "method",
+            "version": "1",
+            "description": "Edit ordinary text with a UTF-8 JSON pipe body and read the result on stdout.",
+            "pipe": true,
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.message.sendRichStream": {
+            "type": "method",
+            "version": "1",
+            "description": "Send a rich message with a UTF-8 JSON pipe body and read the result on stdout.",
+            "pipe": true,
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "replyToMessageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "retryOfCallId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "chatId"
+                ]
+              }
+            }
+          },
+          "telegram.message.editRichStream": {
+            "type": "method",
+            "version": "1",
+            "description": "Edit a rich message with a UTF-8 JSON pipe body and read the result on stdout.",
+            "pipe": true,
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
                 ],
                 "additionalProperties": false
               }

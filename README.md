@@ -26,11 +26,25 @@ The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep
 
 ## Chat
 
-- `telegram.message.created` publishes a bounded plain-text and metadata summary.
-- `telegram.message.get` reads an ordinary message by chat ID and message ID.
-- `telegram.message.send` sends text and can reply to a message in a verified topic. Text formatting and inline URL and callback buttons are supported. Answering callback queries is later work.
+- `telegram.message.get` reads a message by chat and message ID. It also lists available attachments with their `attachmentId`.
+- `telegram.message.send` sends text, formatting and inline buttons. `telegram.message.edit` edits the bot's own text or keyboard. Set `buttons: []` to clear the keyboard.
+- `telegram.message.delete` deletes messages sent by the bot. Subscribe to `telegram.message.created`, `telegram.message.edited` or `telegram.message.deleted` for chat-scoped updates. When Telegram supplies only a deleted ID, `telegram.message.deletedUnresolved` publishes only `messageId` under a separate event permission.
+- Subscribe to `telegram.callback.received` to handle button clicks. Use `telegram.callback.answer` with the event's `chatId`, `messageId`, `callbackId` and optional `topicId`. Callback IDs expire after 60 seconds or after the APP restarts. The event provides `dataBase64` for binary data and `data` for valid UTF-8.
+- `telegram.message.sendDice` sends a Telegram dice roll. The default emoji is 🎲.
 
-Use decimal strings for chat IDs. A topic-specific grant requires a `topicId` and fixes its value in both method and event permissions. The bot checks the Telegram message's actual chat and topic before returning it or replying. Use `topicId: 1` for General in a forum supergroup.
+Use decimal strings for chat IDs. A topic-specific grant requires a `topicId` and fixes its value in method input and event permissions. The bot checks the actual chat and topic before accessing a message or acting on it. Use `topicId: 1` for General in a forum supergroup.
+
+### Retrying sends
+
+On a pappai controller that returns `callId` in `pappai_call` errors, copy the first failed call's ID into `retryOfCallId` and resend the same input. Keep that first ID if the retry also times out. If the MCP response itself can be lost, set a unique `idempotencyKey` before the first attempt and keep it for all retries. A send accepts one of the two fields. Use a fresh call or key for a new message or dice roll. Telegram controls the deduplication window. An `outcome_unknown` result can mean that Telegram accepted the operation and the message ID is still unconfirmed.
+
+## Files and streams
+
+- Call `telegram.media.download` with `{chatId,messageId,topicId?,attachmentId?,destinationPath}` and delegate `create` or `write` for the exact destination. The APP reports `bytesWritten` after the copy completes.
+- Open `telegram.media.stream` as a pipe with the same message address and no destination path. Stdout carries raw bytes. Exit code 0 confirms a complete transfer. Specify `attachmentId` when the message contains several supported attachments.
+- `telegram.message.sendMedia` takes `media: {type,source:{type:"file",path}}`. Delegate `read` for the source path. Supported types are `photo`, `document`, `audio`, `voice`, `video`, `animation`, `videoNote` and `sticker`. Use `telegram.message.sendAlbum` with 2 to 10 compatible `items`. Delegate a read for each source. A call may upload up to 256 MiB of files.
+- `telegram.message.sendRich` and `telegram.message.editRich` take `rich: {format,body}` with `format` set to `markdown` or `html`.
+- For payloads beyond pappai's RPC input limit, open `telegram.message.sendStream` or `telegram.message.editStream` with address fields and pass a UTF-8 JSON object with `text`, optional `entities` and optional `buttons` on stdin. The separate `telegram.message.sendRichStream` and `telegram.message.editRichStream` methods take `rich` and optional `buttons`. Stdout returns a JSON result. Exit code 0 confirms success. The pipe accepts up to 256 KiB of input JSON. Telegram's content limits still apply.
 
 ## Test
 
