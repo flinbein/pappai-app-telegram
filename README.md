@@ -36,6 +36,8 @@ The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep
 
 Use decimal strings for chat IDs. A topic-specific grant requires a `topicId` and fixes its value in method input and event permissions. The bot checks the actual chat and topic before accessing a message or acting on it. Use `topicId: 1` for General in a forum supergroup.
 
+For a send to a topic in a private bot chat, use both `topicId` and `replyToMessageId` from an existing message in that topic. Telegram can return the topic metadata while withholding its original creation message. In that case the bot rejects a send addressed by `topicId` alone.
+
 ### Retrying sends
 
 On a pappai controller that returns `callId` in `pappai_call` errors, copy the first failed call's ID into `retryOfCallId` and resend the same input. Keep that first ID if the retry also times out. If the MCP response itself can be lost, set a unique `idempotencyKey` before the first attempt and keep it for all retries. A send accepts one of the two fields. Use a fresh call or key for a new message or dice roll. Telegram controls the deduplication window. An `outcome_unknown` result can mean that Telegram accepted the operation and the message ID is still unconfirmed.
@@ -67,6 +69,8 @@ The path must be readable from the calling APP's current file view. The CLI flag
 ## Search
 
 Create an optional process APP from `store.json` on a Node.js 24 host. Give it permission to receive `telegram.message.created`, `telegram.message.edited` and `telegram.message.deleted` from the chosen bot and chat or topic, and to call `telegram.message.get` for the same scope. Add personal subscriptions for these events. The additional `telegram.message.deletedUnresolved` event carries deletions from Telegram's common message ID sequence. Grant and subscribe to it separately if the store should apply those deletions to its existing records. Use `retentionDays` to change the default 30-day retention for this store, then restart it to apply the updated option.
+
+Give the store APP read access to its installation directory and permission to receive its own lifecycle events declared in `store.json`. These events let it resume pending reads after a restart.
 
 The SQLite database is in the store APP's private `/tmp/pappai-telegram-store/history.sqlite`. A persistent pappai private temporary volume preserves the index and pending reads across restarts. On each create or edit event the store reads the current message and indexes its normalized text and filter metadata. It retries temporary read failures and handles Telegram deletions independently of the read result.
 
