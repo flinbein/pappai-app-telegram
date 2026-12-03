@@ -1,9 +1,33 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { openHistoryStore } from '../src/store-db.mjs'
 import { runStoreProcess } from '../src/store-process.mjs'
+
+test('the store entrypoint creates the database at the configured path', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'pappai-telegram-db-'))
+  try {
+    const databasePath = join(directory, 'index', 'messages.sqlite')
+    const worker = spawnSync(process.execPath, [fileURLToPath(new URL('../src/store.mjs', import.meta.url))], {
+      env: { ...process.env, TELEGRAM_STORE_DATABASE_PATH: databasePath },
+      input: JSON.stringify({ id: 'search', method: 'telegram.history.search', data: { botAppId: 'bot' } }) + '\n',
+      encoding: 'utf8',
+      timeout: 5000
+    })
+    assert.equal(worker.error, undefined)
+    assert.equal(worker.status, 0, worker.stderr)
+    assert.deepEqual(JSON.parse(worker.stdout), { id: 'search', result: { ok: true, messages: [] } })
+    assert.ok(statSync(databasePath).size > 0)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 
 test('store uses the event envelope to issue scoped reads and publish resolved deletions', async () => {
   const now = Date.parse('2026-12-03T12:00:00Z')

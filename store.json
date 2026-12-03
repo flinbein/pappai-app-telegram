@@ -1,5 +1,9 @@
 {
   "options": {
+    "databasePath": {
+      "type": "text",
+      "label": "Absolute SQLite database file path (optional)"
+    },
     "retentionDays": {
       "type": "text",
       "label": "Search retention in whole days",
@@ -28,7 +32,8 @@
           "command": "node",
           "args": ["src/store.mjs"],
           "env": {
-            "TELEGRAM_STORE_RETENTION_DAYS": { "from": "options", "select": "/retentionDays" }
+            "TELEGRAM_STORE_RETENTION_DAYS": { "from": "options", "select": "/retentionDays" },
+            "TELEGRAM_STORE_DATABASE_PATH": { "from": "options", "select": "/databasePath" }
           }
         },
         "features": {

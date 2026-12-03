@@ -72,7 +72,9 @@ Create an optional process APP from `store.json` on a Node.js 24 host. Give it p
 
 Give the store APP read access to its installation directory and permission to receive its own lifecycle events declared in `store.json`. These events let it resume pending reads after a restart.
 
-The SQLite database is in the store APP's private `/tmp/pappai-telegram-store/history.sqlite`. A persistent pappai private temporary volume preserves the index and pending reads across restarts. On each create or edit event the store reads the current message and indexes its normalized text and filter metadata. It retries temporary read failures and handles Telegram deletions independently of the read result.
+Set the optional `databasePath` to an absolute SQLite file path such as `/workspace/data/team-telegram/history.sqlite`. For a path outside the APP's private `/tmp`, create a dedicated directory and grant the APP `write` on that directory so SQLite can create the database and its journal files. Use a separate database file for each store APP. Restart the APP after changing the option. To move an existing index, stop the APP and copy the database to the new location before starting it with the new option.
+
+An unset or empty `databasePath` uses the store APP's private `/tmp/pappai-telegram-store/history.sqlite`. A persistent pappai private temporary volume preserves the index and pending reads across restarts. On each create or edit event the store reads the current message and indexes its normalized text and filter metadata. It retries temporary read failures and handles Telegram deletions independently of the read result.
 
 Grant `telegram.history.search` on the store APP to readers. A search returns message addresses and searchable metadata. A caller with permission can use `telegram.message.get` on the source bot to read the current message. Revoking the store's event permissions stops new updates in that scope. Existing index entries remain accessible under the store's reader permissions until retention or a received deletion removes them.
 
