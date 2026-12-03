@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { networkMiddlewares } from '@mtcute/core'
 import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcute/node'
 import { createMessageMethods, formatText, inlineButtons, telegramFailure } from './messages.mjs'
 import { createMediaMethods, describeAttachments } from './media-download.mjs'
@@ -9,6 +10,16 @@ class QuietPlatform extends NodePlatform {
 }
 
 const boundTemporaryKeys = new WeakMap()
+
+function uploadWithTemporaryKey(context, next) {
+  const { request, params } = context
+  if (params?.kind === 'upload' &&
+      (request._ === 'upload.saveFilePart' || request._ === 'upload.saveBigFilePart')) {
+    // The upload pool can try a permanent key. Keep uploads on the PFS main connection.
+    return next({ ...context, params: { ...params, kind: 'main' } })
+  }
+  return next(context)
+}
 
 export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdates = true }) {
   const storage = new MemoryStorage()
@@ -43,7 +54,10 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
   }
   const client = new TelegramClient({
     apiId, apiHash, disableUpdates,
-    network: { usePfs },
+    network: {
+      usePfs,
+      ...(usePfs && { middlewares: [...networkMiddlewares.basic(), uploadWithTemporaryKey] })
+    },
     storage, transport,
     platform: new QuietPlatform()
   })

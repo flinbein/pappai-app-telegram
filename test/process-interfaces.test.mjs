@@ -134,3 +134,25 @@ test('bot process correlates delegation replies and uses trusted caller/APP IDs 
   input.end()
   await done
 })
+
+test('PFS clients route Telegram file uploads through the main connection', async () => {
+  const client = createTelegramClient({ apiId: 123, usePfs: true })
+  const network = client._client.mt.network
+  const calls = []
+  network.getPrimaryDcId = () => 2
+  network._call = async (request, params) => { calls.push([request._, params]); return true }
+  try {
+    const upload = { kind: 'upload', abortSignal: new AbortController().signal }
+    await network.call({ _: 'upload.saveFilePart', bytes: Buffer.alloc(8) }, upload)
+    await network.call({ _: 'upload.saveBigFilePart', bytes: Buffer.alloc(8) }, upload)
+    await network.call({ _: 'upload.getFile', limit: 8 }, { kind: 'download' })
+    assert.deepEqual(calls, [
+      ['upload.saveFilePart', { ...upload, kind: 'main' }],
+      ['upload.saveBigFilePart', { ...upload, kind: 'main' }],
+      ['upload.getFile', { kind: 'download' }]
+    ])
+    assert.equal(upload.kind, 'upload')
+  } finally {
+    await client.destroy()
+  }
+})

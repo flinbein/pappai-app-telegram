@@ -13,11 +13,15 @@ function fixture() {
   const events = []
   const commits = []
   const accepted = new Map()
+  const removed = new Set()
   const publish = createMessagePublisher((event, data) => events.push({ event, data }))
   const client = {
-    async getMessages(_chat, [id]) { return [id === 510 ? make() : id === 511 ? make({ id, out: false }) : null] },
+    async getMessages(_chat, [id]) { return [removed.has(id) ? null : id === 510 ? make() : id === 511 ? make({ id, out: false }) : null] },
     async editMessage(params) { commits.push(params); return make({ message: params.text, editDate: raw.date + 1 }) },
-    async deleteMessagesById(...params) { commits.push(params) },
+    async deleteMessagesById(chat, ids, options) {
+      commits.push({ chat, ids, options })
+      for (const id of ids) removed.add(id)
+    },
     async answerCallbackQuery(...params) { commits.push(params) },
     async sendMedia(_chat, media, options) {
       const key = options.randomId.toString()
@@ -33,7 +37,7 @@ function fixture() {
   return { methods, commits, events }
 }
 
-test('edit and delete require verified ownership, peer, and topic before mutating', async () => {
+test('edit checks ownership and both edit and delete check the message address', async () => {
   const { methods, commits, events } = fixture()
   assert.equal((await methods.edit({ ...address, topicId: 43, text: 'Wrong' })).code, 'message_unavailable')
   assert.equal((await methods.edit({ ...address, messageId: 511, text: 'Wrong' })).code, 'message_unavailable')
@@ -106,4 +110,72 @@ test('rich snapshots expose plain block text and omit Telegram-specific link tar
   assert.equal(events[0].data.message.text, result.message.text)
   assert.equal(events[0].data.message.rich, undefined)
   assert.ok(!JSON.stringify(result).includes('example.test'))
+})
+
+test('a fresh incoming dice is sent to Telegram for deletion and checked again', async () => {
+  const events = []
+  const calls = []
+  const message = { raw: { ...raw, date: Math.floor(Date.now() / 1000) - 60, out: false,
+    peerId: { _: 'peerUser', userId: 42 }, media: { _: 'messageMediaDice', emoticon: '🎲', value: 5 } } }
+  const client = {
+    async getMessages(chat, ids) {
+      calls.push({ chat, ids })
+      return [calls.length === 1 ? message : null]
+    },
+    async deleteMessagesById(chat, ids, options) { calls.push({ chat, ids, options }) }
+  }
+  const methods = createMessageMethods(client, () => {}, { emit: (...args) => events.push(args) })
+  assert.deepEqual(await methods.delete({ ...address, chatId: '42' }), { ok: true })
+  assert.deepEqual(calls, [
+    { chat: 42, ids: [510] },
+    { chat: 42, ids: [510], options: { revoke: true } },
+    { chat: 42, ids: [510] }
+  ])
+  assert.equal(events[0][0], 'telegram.message.deleted')
+  assert.equal(events[0][1].topicId, 42)
+})
+
+test('a delete RPC failure is reported and never publishes a deletion', async () => {
+  let reads = 0
+  const client = {
+    async getMessages() { reads++; return [make({ out: false })] },
+    async deleteMessagesById() { throw Object.assign(Error(), { text: 'MESSAGE_DELETE_FORBIDDEN' }) }
+  }
+  const methods = createMessageMethods(client, () => {}, { emit: () => assert.fail('Unexpected deletion event') })
+  assert.deepEqual(await methods.delete(address), { ok: false, code: 'telegram_forbidden' })
+  assert.equal(reads, 1)
+})
+
+test('a failed verification after a delete attempt leaves the outcome unknown', async () => {
+  let reads = 0
+  const client = {
+    async getMessages() {
+      if (++reads === 1) return [make()]
+      throw Object.assign(Error(), { text: 'MESSAGE_ID_INVALID' })
+    },
+    async deleteMessagesById() {}
+  }
+  const methods = createMessageMethods(client, () => {}, { emit: () => assert.fail('Unexpected deletion event') })
+  assert.deepEqual(await methods.delete(address), { ok: false, code: 'outcome_unknown' })
+})
+
+test('an accepted Telegram delete with no effect is not reported or published as success', async () => {
+  const events = []
+  const client = {
+    async getMessages() { return [make()] },
+    async deleteMessagesById() {}
+  }
+  const methods = createMessageMethods(client, () => {}, { emit: (...args) => events.push(args) })
+  assert.deepEqual(await methods.delete(address), { ok: false, code: 'outcome_unknown' })
+  assert.deepEqual(events, [])
+})
+
+test('a lost delete response can still be confirmed by Telegram', async () => {
+  let reads = 0
+  const client = {
+    async getMessages() { return [++reads === 1 ? make() : null] },
+    async deleteMessagesById() { throw Error('RPC response was lost') }
+  }
+  const methods = createMessageMethods(client, () => {})
+  assert.deepEqual(await methods.delete(address), { ok: true })
 })

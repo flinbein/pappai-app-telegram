@@ -47,3 +47,34 @@ test('actual mtcute sends a verified forum reply with the root in topMsgId', asy
     await client.destroy()
   }
 })
+
+test('mtcute sends revoke for an incoming private message and confirms messageEmpty', async () => {
+  const client = createTelegramClient({ apiId: 123, usePfs: true })
+  const base = client._client
+  const chatId = 42
+  const messageId = 501
+  const calls = []
+  const raw = {
+    _: 'message', id: messageId, peerId: { _: 'peerUser', userId: chatId },
+    message: 'A message written by the user', date: 1760000000
+  }
+  try {
+    await client.prepare()
+    base.storage.peers.getById = async () => ({ _: 'inputPeerUser', userId: chatId, accessHash: 1n })
+    base.call = async request => {
+      calls.push(request)
+      if (request._ === 'messages.deleteMessages') return { _: 'messages.affectedMessages', pts: 2, ptsCount: 1 }
+      assert.equal(request._, 'messages.getMessages')
+      const messages = calls.length === 1 ? [raw] : [{ _: 'messageEmpty', id: messageId }]
+      return { _: 'messages.messages', messages, chats: [], users: [] }
+    }
+    const methods = createMessageMethods(client, () => {})
+    assert.deepEqual(await methods.delete({ chatId: String(chatId), messageId }), { ok: true })
+    assert.deepEqual(calls.map(call => call._), [
+      'messages.getMessages', 'messages.deleteMessages', 'messages.getMessages'
+    ])
+    assert.deepEqual(calls[1], { _: 'messages.deleteMessages', id: [messageId], revoke: true })
+  } finally {
+    await client.destroy()
+  }
+})

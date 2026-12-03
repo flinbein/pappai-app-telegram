@@ -28,7 +28,7 @@ The bot session is stored in the executor's private `/tmp/pappai-telegram`. Keep
 
 - `telegram.message.get` reads a message by chat and message ID. It also lists available attachments with their `attachmentId`.
 - `telegram.message.send` sends text, formatting and inline buttons. `telegram.message.edit` edits the bot's own text or keyboard. Set `buttons: []` to clear the keyboard.
-- `telegram.message.delete` deletes messages sent by the bot. Subscribe to `telegram.message.created`, `telegram.message.edited` or `telegram.message.deleted` for chat-scoped updates. When Telegram supplies only a deleted ID, `telegram.message.deletedUnresolved` publishes only `messageId` under a separate event permission.
+- `telegram.message.delete` attempts to delete any message in the verified chat and optional topic, including incoming messages. Telegram decides whether the bot can delete it. The APP confirms the message is gone before reporting success and returns `outcome_unknown` if confirmation is unavailable. Subscribe to `telegram.message.created`, `telegram.message.edited` or `telegram.message.deleted` for chat-scoped updates. When Telegram supplies only a deleted ID, `telegram.message.deletedUnresolved` publishes only `messageId` under a separate event permission.
 - Subscribe to `telegram.callback.received` to handle button clicks. Use `telegram.callback.answer` with the event's `chatId`, `messageId`, `callbackId` and optional `topicId`. Callback IDs expire after 60 seconds or after the APP restarts. The event provides `dataBase64` for binary data and `data` for valid UTF-8.
 - `telegram.message.sendDice` sends a Telegram dice roll. The default emoji is 🎲.
 
@@ -45,6 +45,22 @@ On a pappai controller that returns `callId` in `pappai_call` errors, copy the f
 - `telegram.message.sendMedia` takes `media: {type,source:{type:"file",path}}`. Delegate `read` for the source path. Supported types are `photo`, `document`, `audio`, `voice`, `video`, `animation`, `videoNote` and `sticker`. Use `telegram.message.sendAlbum` with 2 to 10 compatible `items`. Delegate a read for each source. A call may upload up to 256 MiB of files.
 - `telegram.message.sendRich` and `telegram.message.editRich` take `rich: {format,body}` with `format` set to `markdown` or `html`.
 - For payloads beyond pappai's RPC input limit, open `telegram.message.sendStream` or `telegram.message.editStream` with address fields and pass a UTF-8 JSON object with `text`, optional `entities` and optional `buttons` on stdin. The separate `telegram.message.sendRichStream` and `telegram.message.editRichStream` methods take `rich` and optional `buttons`. Stdout returns a JSON result. Exit code 0 confirms success. The pipe accepts up to 256 KiB of input JSON. Telegram's content limits still apply.
+
+Pass the file grant to `pappai_call` with the method parameters.
+
+```json
+{
+  "node": "TELEGRAM_BOT_APP_ID",
+  "method": "telegram.message.sendMedia",
+  "data": {
+    "chatId": "123456789",
+    "media": {"type": "photo", "source": {"type": "file", "path": "/workspace/photos/lighthouse.png"}}
+  },
+  "read": ["/workspace/photos/lighthouse.png"]
+}
+```
+
+The path must be readable from the calling APP's current file view. The CLI flag `--permissions` restricts the caller's permissions. File delegation uses the RPC `read` list.
 
 ## Test
 

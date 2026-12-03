@@ -1261,7 +1261,8 @@
           "telegram.message.delete": {
             "type": "method",
             "version": "1",
-            "description": "Delete a message sent by the bot for everyone after checking its address.",
+            "description": "Delete a Telegram message for everyone when Telegram permits it, and confirm it is gone.",
+            "doc": "The APP verifies the chat and the topic if provided, then attempts deletion through Telegram regardless of the sender or message age. It returns success only after Telegram confirms the message is gone. If the result cannot be confirmed, it returns outcome_unknown.",
             "schema": {
               "input": {
                 "type": "object",
@@ -2087,7 +2088,8 @@
           "telegram.message.sendMedia": {
             "type": "method",
             "version": "1",
-            "description": "Send media read from a caller file authorized by delegation.",
+            "description": "Send media from a caller file. Delegate its path in the pappai call’s top-level read list.",
+            "doc": "Set media.source.path in data and pass that same absolute path in read alongside node, method and data in pappai_call. The calling APP must be able to read the file. The CLI --permissions flag narrows existing permissions and does not delegate a file.",
             "schema": {
               "input": {
                 "type": "object",

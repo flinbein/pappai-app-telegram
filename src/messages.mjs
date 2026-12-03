@@ -152,7 +152,7 @@ export function telegramFailure(error, fallback) {
     const seconds = Number(error.seconds ?? wait[1])
     return { ...fail('rate_limited'), ...(identifier(seconds) && { retryAfterSeconds: seconds }) }
   }
-  if (/^(?:CHAT_WRITE_FORBIDDEN|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|USER_IS_BLOCKED|CHAT_ADMIN_REQUIRED)$/.test(reason)) {
+  if (/^(?:CHAT_WRITE_FORBIDDEN|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|USER_IS_BLOCKED|CHAT_ADMIN_REQUIRED|MESSAGE_DELETE_FORBIDDEN)$/.test(reason)) {
     return fail('telegram_forbidden')
   }
   if (['PEER_ID_INVALID', 'CHANNEL_INVALID', 'MtPeerNotFoundError'].includes(reason || error?.name)) {
@@ -256,15 +256,22 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
     return { ok: true, chat, topicId: topic, options: { replyTo: replyId, threadId } }
   }
 
-  async function prepareEdit(address) {
+  async function resolveMessage(address) {
     if (!validAddress(address) || !identifier(address.messageId)) return fail('invalid_input')
     try {
       const found = await find(address, address.messageId)
-      if (found?.raw._ !== 'message' || !found.raw.out) return fail('message_unavailable')
+      if (!found) return fail('message_unavailable')
       return { ok: true, chat: Number(address.chatId), found, topicId: topicId(found) }
     } catch (error) {
       return telegramFailure(error, 'message_unavailable')
     }
+  }
+
+  async function prepareEdit(address) {
+    const target = await resolveMessage(address)
+    if (!target.ok) return target
+    const { raw } = target.found
+    return raw._ === 'message' && raw.out ? target : fail('message_unavailable')
   }
 
   async function complete(address, found, topic, event, publishResult) {
@@ -417,16 +424,24 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
       }
     },
     async delete(address) {
-      const target = await prepareEdit(address)
+      const target = await resolveMessage(address)
       if (!target.ok) return target
       try {
         await client.deleteMessagesById(target.chat, [address.messageId], { revoke: true })
-        deleted({ chatId: address.chatId, messageId: address.messageId,
-          ...(target.topicId !== undefined && { topicId: target.topicId }) }, 'pappai')
-        return { ok: true }
       } catch (error) {
-        return telegramFailure(error, 'outcome_unknown')
+        const failure = telegramFailure(error, 'outcome_unknown')
+        if (failure.code !== 'outcome_unknown') return failure
       }
+      try {
+        // mtcute resolves without exposing the deletion receipt. Confirm the message is gone.
+        const [remaining] = await client.getMessages(target.chat, [address.messageId])
+        if (remaining !== null) return fail('outcome_unknown')
+      } catch {
+        return fail('outcome_unknown')
+      }
+      deleted({ chatId: address.chatId, messageId: address.messageId,
+        ...(target.topicId !== undefined && { topicId: target.topicId }) }, 'pappai')
+      return { ok: true }
     },
     async answerCallback(address) {
       if (!validAddress(address) || !identifier(address.messageId) || typeof address.callbackId !== 'string' ||
