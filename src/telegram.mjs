@@ -5,6 +5,8 @@ import { createMessageMethods, formatText, inlineButtons, telegramFailure } from
 import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
 import { createChatMethods } from './chats.mjs'
+import { createTransferMethods } from './transfer.mjs'
+import { startRecoveringUpdates } from './update-recovery.mjs'
 
 class QuietPlatform extends NodePlatform {
   getDefaultLogLevel() { return 0 }
@@ -22,7 +24,7 @@ function uploadWithTemporaryKey(context, next) {
   return next(context)
 }
 
-export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdates = true }) {
+export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdates = true, catchUp = false }) {
   const storage = new MemoryStorage()
   const transport = new TcpTransport()
   const temporary = Promise.withResolvers()
@@ -55,6 +57,7 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
   }
   const client = new TelegramClient({
     apiId, apiHash, disableUpdates,
+    ...(catchUp && { updates: { catchUp }, storageOptions: { peers: { updatesWriteInterval: 0 } } }),
     network: {
       usePfs,
       ...(usePfs && { middlewares: [...networkMiddlewares.basic(), uploadWithTemporaryKey] })
@@ -66,11 +69,13 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
   return client
 }
 
-export async function connectBot(packet, { onUpdate, publishMessage = () => {}, publish = () => {}, receiveUpdates = true } = {}) {
-  const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: !receiveUpdates })
+export async function connectBot(packet, { onUpdate, publishMessage = () => {}, publish = () => {}, receiveUpdates = true,
+  updateDirectory } = {}) {
+  const recover = receiveUpdates && Boolean(updateDirectory)
+  const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: !receiveUpdates, catchUp: recover })
   // The process checks authorization explicitly and keeps SDK diagnostics out of its output.
   client.onError.add(() => {})
-  if (onUpdate) client.onUpdate.add(onUpdate)
+  if (onUpdate && !recover) client.onUpdate.add(onUpdate)
   const verify = async () => {
     const [user] = await client.call({ _: 'users.getUsers', id: [{ _: 'inputUserSelf' }] },
       { abortSignal: AbortSignal.timeout(15_000) })
@@ -92,16 +97,40 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const messages = createMessageMethods(client, publishMessage, {
       botId: String(bot.id), emit: publish, describeAttachments
     })
-    client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+    if (!recover) client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+    const ready = Promise.withResolvers()
+    let updateFailed = false
+    let settleUpdates
     const outgoing = createMediaSendMethods(client, {
       ...messages, formatText, formatButtons: inlineButtons, telegramFailure, publish: publishMessage
     })
     return {
       bot,
-      messages: { ...messages, ...outgoing, ...createChatMethods(client), media: createMediaMethods(client, messages.find) },
+      messages: {
+        ...messages, ...outgoing, ...createChatMethods(client), ...createTransferMethods(client, messages),
+        media: createMediaMethods(client, messages.find)
+      },
       verify,
-      activate: () => client.startUpdatesLoop(),
-      close: () => client.destroy()
+      async activate() {
+        if (!recover) return client.startUpdatesLoop()
+        settleUpdates = await startRecoveringUpdates(client, {
+          directory: updateDirectory, botId: packet.botId,
+          async handleUpdate(update) {
+            await ready.promise
+            if (client._client.destroyed) return
+            await onUpdate?.(update)
+            await messages.handleUpdate(update)
+          },
+          onFailure: () => { updateFailed = true }
+        })
+      },
+      releaseUpdates: ready.resolve,
+      get updateFailed() { return updateFailed },
+      async close() {
+        const closed = client.destroy()
+        ready.resolve()
+        await Promise.all([closed, settleUpdates?.()])
+      }
     }
   } catch (error) {
     await client.destroy()

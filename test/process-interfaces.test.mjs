@@ -84,6 +84,34 @@ test('persistent pappai process serves status and reauthorize through JSON lines
   assert.equal(messages[0].params.event, 'telegram.bot.statusChanged')
 })
 
+test('bot process resolves an incoming update publication after the controller accepts it', async () => {
+  const input = new PassThrough()
+  const output = new PassThrough()
+  let publication
+  const outgoing = once(output, 'data')
+  const done = runBotProcess({
+    input, output,
+    createConnection(_onStatus, publish) {
+      return {
+        async start() { publication = publish('telegram.message.created', { origin: 'telegram' }, true) },
+        async stop() {}
+      }
+    }
+  })
+  try {
+    const [frame] = await outgoing
+    const record = JSON.parse(frame)
+    assert.equal(record.method, 'publish')
+    assert.deepEqual(record.params, { event: 'telegram.message.created', data: { origin: 'telegram' } })
+    assert.equal(await Promise.race([publication.then(() => 'accepted'), Promise.resolve('pending')]), 'pending')
+    input.write(JSON.stringify({ id: record.id, result: {} }) + '\n')
+    assert.deepEqual(await publication, {})
+  } finally {
+    input.end()
+    await done
+  }
+})
+
 test('bot process correlates delegation replies and uses trusted caller/APP IDs for retry', async () => {
   const input = new PassThrough()
   const output = new PassThrough()

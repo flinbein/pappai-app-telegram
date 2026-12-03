@@ -6,6 +6,7 @@ import { createMessagePublisher } from './messages.mjs'
 
 const authorizerId = process.env.TELEGRAM_AUTHORIZER_APP_ID
 const token = process.env.TELEGRAM_BOT_TOKEN
+const privateDirectory = '/tmp/pappai-telegram'
 
 try {
   await runBotProcess({
@@ -14,9 +15,9 @@ try {
     createConnection(onStatus, publish) {
       const publishMessage = createMessagePublisher(publish)
       return createBotConnection({
-        store: createSessionStore('/tmp/pappai-telegram'),
+        store: createSessionStore(privateDirectory),
         requestSession: () => requestSession({ authorizerId, token }),
-        connect: packet => connectBot(packet, { publishMessage, publish }),
+        connect: packet => connectBot(packet, { publishMessage, publish, updateDirectory: privateDirectory }),
         onStatus
       })
     }

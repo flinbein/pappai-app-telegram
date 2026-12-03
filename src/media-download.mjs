@@ -32,7 +32,7 @@ function attachments(message) {
   const files = []
   if (media?._ === 'messageMediaPhoto') files.push(media.photo, media.video)
   if (media?._ === 'messageMediaDocument') files.push(media.document)
-  if (richMessage?._ === 'richMessage') files.push(...richMessage.photos, ...richMessage.documents)
+  if (richMessage?._ === 'richMessage') files.push(...(richMessage.photos ?? []), ...(richMessage.documents ?? []))
 
   const found = new Map()
   for (const file of files) {
@@ -51,13 +51,25 @@ function attachments(message) {
       if (location.mimeType) metadata.mimeType = location.mimeType
       if (location.fileName) metadata.fileName = location.fileName
     }
-    found.set(attachmentId, { metadata, location })
+    found.set(attachmentId, { metadata, location, file })
   }
   return [...found.values()]
 }
 
 export function describeAttachments(message) {
   return attachments(message).map(attachment => attachment.metadata)
+}
+
+export function reusableAttachments(message) {
+  return new Map(attachments(message).map(({ metadata, file }) => [
+    metadata.attachmentId,
+    {
+      _: file._ === 'photo' ? 'inputPhoto' : 'inputDocument',
+      id: file.id,
+      accessHash: file.accessHash,
+      fileReference: file.fileReference
+    }
+  ]))
 }
 
 class MediaFailure extends Error {
@@ -76,7 +88,7 @@ async function waitForLookup(lookup, signal) {
   finally { listener[Symbol.dispose]() }
 }
 
-function expired(error) {
+export function isExpiredFileReference(error) {
   return /^(?:FILEREF_UPGRADE_NEEDED|FILE_REFERENCE_(?:(?:\d+|%d)_)?(?:EMPTY|EXPIRED|INVALID))$/.test(error?.text)
 }
 
@@ -137,7 +149,7 @@ export function createMediaMethods(client, findMessage) {
         yield chunk
       }
     } catch (error) {
-      if (emitted || !expired(error)) throw error
+      if (emitted || !isExpiredFileReference(error)) throw error
       const refreshed = await select(address, signal, selected.metadata.attachmentId)
       yield* chunks(client, refreshed.location, signal)
     }
@@ -171,7 +183,7 @@ export function createMediaMethods(client, findMessage) {
         const path = join(directory, 'attachment')
         try { await stage(path, selected, signal) }
         catch (error) {
-          if (!expired(error)) throw error
+          if (!isExpiredFileReference(error)) throw error
           selected = await select(address, signal, selected.metadata.attachmentId)
           await stage(path, selected, signal)
         }

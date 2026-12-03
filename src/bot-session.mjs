@@ -55,6 +55,7 @@ export function createBotConnection({ store, requestSession, connect, onStatus =
       active = candidate
       remember(candidate.bot)
       move('ready')
+      candidate.releaseUpdates?.()
       return true
     } finally {
       if (active !== candidate) await candidate.close()
@@ -106,6 +107,11 @@ export function createBotConnection({ store, requestSession, connect, onStatus =
     if (!active) return start()
     if (!active.verify) return
     return run(async () => {
+      if (active.updateFailed) {
+        await closeActive()
+        move('reconnecting')
+        return
+      }
       try {
         const identity = await active.verify()
         if (!identity.isBot || String(identity.id) !== saved.botId) {

@@ -73,20 +73,24 @@ export function createSessionStore(directory) {
     async save({ revoked, ...packet }) {
       if (typeof revoked !== 'boolean') throw new Error('Invalid revocation state')
       const session = { ...parseSession(packet), revoked }
-      await mkdir(directory, { recursive: true, mode: 0o700 })
-      const temporary = join(directory, randomUUID() + '.tmp')
-      try {
-        const file = await open(temporary, 'wx', 0o600)
-        try {
-          await file.writeFile(JSON.stringify(session) + '\n')
-          await file.sync()
-        } finally {
-          await file.close()
-        }
-        await rename(temporary, target)
-      } finally {
-        await rm(temporary, { force: true })
-      }
+      await writePrivateJson(directory, target, session)
     }
+  }
+}
+
+export async function writePrivateJson(directory, target, value) {
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  const temporary = join(directory, randomUUID() + '.tmp')
+  try {
+    const file = await open(temporary, 'wx', 0o600)
+    try {
+      await file.writeFile(JSON.stringify(value) + '\n')
+      await file.sync()
+    } finally {
+      await file.close()
+    }
+    await rename(temporary, target)
+  } finally {
+    await rm(temporary, { force: true })
   }
 }

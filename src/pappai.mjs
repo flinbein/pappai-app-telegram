@@ -32,7 +32,8 @@ export async function requestSession({ authorizerId, token, env = process.env },
 
 const prefix = 'telegram.message.'
 const methods = new Map([
-  ...['get', 'send', 'edit', 'delete', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich']
+  ...['get', 'send', 'edit', 'delete', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich',
+    'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward']
     .map(name => [prefix + name, name]),
   ['telegram.callback.answer', 'answerCallback'],
   ['telegram.chat.get', 'getChat'],
@@ -41,7 +42,7 @@ const methods = new Map([
 ])
 const streamMethods = new Set(['sendStream', 'editStream', 'sendRichStream', 'editRichStream']
   .map(name => prefix + name))
-const sends = new Set(['send', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich'])
+const sends = new Set(['send', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward'])
 const notReady = { ok: false, code: 'not_ready' }
 
 export async function runBotProcess({ input, output, createConnection, spawnChild = spawn }) {
@@ -77,7 +78,9 @@ export async function runBotProcess({ input, output, createConnection, spawnChil
       throw error
     })
   }
-  const publish = (event, data) => send({ id: randomUUID(), method: 'publish', params: { event, data } })
+  const publish = (event, data, acknowledge = false) => acknowledge
+    ? request('publish', { event, data })
+    : send({ id: randomUUID(), method: 'publish', params: { event, data } })
   const connection = createConnection(({ state, bot }) => publish('telegram.bot.statusChanged',
     { state, bot, occurredAt: new Date().toISOString() }), publish)
   const lines = createInterface({ input, crlfDelay: Infinity })

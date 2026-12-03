@@ -53,6 +53,21 @@ test('incoming summaries keep the original Unicode length and fit pappai JSON', 
   assert.ok(Buffer.byteLength(JSON.stringify({ event, data })) <= 10240)
 })
 
+test('incoming updates wait for publication and retry after a routing failure', async () => {
+  const message = make()
+  let attempts = 0
+  const publish = createMessagePublisher((_event, _data, acknowledged) => {
+    assert.equal(acknowledged, true)
+    if (++attempts === 1) return Promise.reject(Error('Controller unavailable'))
+    return Promise.resolve()
+  })
+  const methods = createMessageMethods({}, publish)
+  await assert.rejects(methods.handleUpdate({ name: 'new_message', data: message }), /Controller unavailable/)
+  await methods.handleUpdate({ name: 'new_message', data: message })
+  await methods.handleUpdate({ name: 'new_message', data: message })
+  assert.equal(attempts, 2)
+})
+
 test('General is confirmed by forum context and an unflagged thread is ambiguous', () => {
   const { publish, events } = fixture()
   publish(make({ id: 501 }), 'telegram')

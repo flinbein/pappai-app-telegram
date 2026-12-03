@@ -24,7 +24,7 @@ export function parseChatId(id) {
   return Number.isSafeInteger(parsed) && String(parsed) === id ? parsed : undefined
 }
 
-function peerId(peer) {
+export function peerId(peer) {
   if (!peer || !['peerUser', 'peerChat', 'peerChannel'].includes(peer._)) return
   const id = getMarkedPeerId(peer)
   if (Number.isSafeInteger(id) && id !== 0) return String(id)
@@ -138,9 +138,13 @@ export function createMessagePublisher(publish) {
         limit = Math.floor(limit / 2)
       }
     }
-    publish(event, { ...data, origin })
+    const receipt = publish(event, { ...data, origin }, origin === 'telegram')
     sent.add(key)
     if (sent.size > 4096) sent.delete(sent.values().next().value)
+    return receipt?.catch?.(error => {
+      sent.delete(key)
+      throw error
+    })
   }
 }
 
@@ -213,11 +217,20 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
       (address.topicId === undefined || identifier(address.topicId))
   }
 
+  async function findMany(address, ids) {
+    if (!validAddress(address) || ids.some(id => !identifier(id))) return []
+    const messages = await client.getMessages(Number(address.chatId), ids)
+    const matches = new Map()
+    for (const found of messages) {
+      if (peerId(found?.raw.peerId) !== address.chatId) continue
+      if (address.topicId !== undefined && topicId(found) !== address.topicId) continue
+      matches.set(found.raw.id, found)
+    }
+    return ids.map(id => matches.get(id))
+  }
+
   async function find(address, id) {
-    if (!validAddress(address) || !identifier(id)) return
-    const [found] = await client.getMessages(Number(address.chatId), [id])
-    if (found?.raw.id !== id || peerId(found.raw.peerId) !== address.chatId) return
-    if (address.topicId !== undefined && topicId(found) !== address.topicId) return
+    const [found] = await findMany(address, [id])
     return found
   }
 
@@ -293,11 +306,20 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
     const scope = Number(address.chatId) < -1e12 ? address.chatId : ''
     const key = scope + '/' + address.messageId
     const rank = address.topicId !== undefined ? 2 : address.chatId !== undefined ? 1 : 0
-    if ((deletions.get(key) ?? -1) >= rank) return
+    const previousRank = deletions.get(key)
+    if ((previousRank ?? -1) >= rank) return
+    const receipt = address.chatId === undefined
+      ? emit('telegram.message.deletedUnresolved', { messageId: address.messageId }, origin === 'telegram')
+      : emit('telegram.message.deleted', { ...address, occurredAt: new Date().toISOString(), origin }, origin === 'telegram')
     deletions.set(key, rank)
     if (deletions.size > 4096) deletions.delete(deletions.keys().next().value)
-    if (address.chatId === undefined) emit('telegram.message.deletedUnresolved', { messageId: address.messageId })
-    else emit('telegram.message.deleted', { ...address, occurredAt: new Date().toISOString(), origin })
+    return receipt?.catch?.(error => {
+      if (deletions.get(key) === rank) {
+        if (previousRank === undefined) deletions.delete(key)
+        else deletions.set(key, previousRank)
+      }
+      throw error
+    })
   }
 
   async function recordCallback(query) {
@@ -322,9 +344,14 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
       data.dataBase64 = Buffer.from(query.data).toString('base64')
       try { data.data = new TextDecoder('utf-8', { fatal: true }).decode(query.data) } catch { /* Binary data. */ }
     }
-    emit('telegram.callback.received', {
-      ...address, ...data, callbackId, userId: String(raw.userId), receivedAt: new Date(now).toISOString()
-    })
+    try {
+      await emit('telegram.callback.received', {
+        ...address, ...data, callbackId, userId: String(raw.userId), receivedAt: new Date(now).toISOString()
+      }, true)
+    } catch (error) {
+      callbacks.delete(callbackId)
+      throw error
+    }
   }
 
   const completeSend = (address, message, topic, publishResult = true) => complete(address, message, topic, created, publishResult)
@@ -332,15 +359,15 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
   const randomId = (operation, address, context, payload) => deriveRandomId(botId, operation, address, context, payload)
 
   return {
-    find, prepareSend, prepareEdit, completeSend, completeEdit, randomId,
+    find, findMany, prepareSend, prepareEdit, resolveMessage, completeSend, completeEdit, randomId,
     async handleUpdate({ name, data }) {
-      if (name === 'new_message' && !data.isScheduled) publish(data, 'telegram')
-      if (name === 'edit_message' && !data.isScheduled) publish(data, 'telegram', edited)
-      if (name === 'callback_query') await recordCallback(data)
+      if (name === 'new_message' && !data.isScheduled) return publish(data, 'telegram')
+      if (name === 'edit_message' && !data.isScheduled) return publish(data, 'telegram', edited)
+      if (name === 'callback_query') return recordCallback(data)
       if (name === 'delete_message') {
         const chatId = data.channelId == null ? undefined : String(data.channelId)
         for (const messageId of data.messageIds) {
-          if (identifier(messageId)) deleted({ messageId, ...(chatId !== undefined && { chatId }) }, 'telegram')
+          if (identifier(messageId)) await deleted({ messageId, ...(chatId !== undefined && { chatId }) }, 'telegram')
         }
       }
     },

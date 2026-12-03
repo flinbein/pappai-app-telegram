@@ -10,6 +10,7 @@ import { Readable, Transform } from 'node:stream'
 import { finished, pipeline } from 'node:stream/promises'
 import { Message, PeersIndex, inputTextToTl } from '@mtcute/node'
 import { readBounded } from './bootstrap.mjs'
+import { isExpiredFileReference, reusableAttachments } from './media-download.mjs'
 
 export const messageStreamLimit = 256 * 1024
 export const mediaUploadLimit = 256 * 1024 * 1024
@@ -110,12 +111,40 @@ async function stageFile(file, target, context, readDelegated, limit, signal) {
   return { input: { ...file.media, file: contents, fileSize }, contentHash: hash.digest('hex') }
 }
 
-function richContent(value) {
-  if (!only(value, ['format', 'body']) || !['markdown', 'html'].includes(value.format) ||
+function richContent(value, sourceTypes) {
+  if (!only(value, ['format', 'body', 'attachments']) || !['markdown', 'html'].includes(value.format) ||
       typeof value.body !== 'string' || !value.body.trim() || Buffer.byteLength(value.body) > messageStreamLimit) {
     throw Error('Invalid rich content')
   }
-  return { type: value.format, content: value.body }
+  const content = { type: value.format, content: value.body }
+  if (value.attachments === undefined) return { content, bindings: [] }
+  if (!value.attachments || typeof value.attachments !== 'object' || Array.isArray(value.attachments)) {
+    throw Error('Invalid attachment bindings')
+  }
+  const entries = Object.entries(value.attachments)
+  if (entries.length > 50) throw Error('Too many attachment bindings')
+  const bindings = entries.map(([name, value]) => {
+    if (!/^[\w-]{1,64}$/.test(name) || !only(value, ['type', 'source', 'fileName', 'mimeType']) ||
+        !['photo', 'document'].includes(value.type) || !sourceTypes.includes(value.source?.type)) {
+      throw Error('Invalid attachment binding')
+    }
+    if (value.source.type === 'file') return { name, file: parseMedia(value) }
+    if (!only(value.source, ['type', 'attachmentId']) || value.fileName !== undefined || value.mimeType !== undefined ||
+        typeof value.source.attachmentId !== 'string' || !/^[\w-]{43}$/.test(value.source.attachmentId)) {
+      throw Error('Invalid attachment reference')
+    }
+    return { name, type: value.type, source: value.source }
+  })
+  return { content, bindings }
+}
+
+async function removeStagedFiles(staged, directory) {
+  await Promise.all(staged.map(({ input: { file } }) => {
+    const closed = finished(file, { cleanup: true }).catch(() => {})
+    file.destroy()
+    return closed
+  }))
+  if (directory) await rm(directory, { recursive: true, force: true }).catch(() => {})
 }
 
 function deadline(context, milliseconds) {
@@ -124,7 +153,7 @@ function deadline(context, milliseconds) {
 }
 
 export function createMediaSendMethods(client, {
-  prepareSend, completeSend, prepareEdit, completeEdit, formatText, formatButtons,
+  prepareSend, completeSend, prepareEdit, resolveMessage, completeEdit, formatText, formatButtons,
   randomId, publish, telegramFailure = (_, code) => fail(code),
   stagingRoot = join(tmpdir(), 'pappai-telegram-media'), readDelegated = readCallerFile
 }) {
@@ -200,67 +229,166 @@ export function createMediaSendMethods(client, {
         return telegramFailure(error, 'outcome_unknown')
       }
     } finally {
-      await Promise.all(staged.map(({ input: { file } }) => {
-        const closed = finished(file, { cleanup: true }).catch(() => {})
-        file.destroy()
-        return closed
-      }))
-      if (directory) await rm(directory, { recursive: true, force: true }).catch(() => {})
+      await removeStagedFiles(staged, directory)
+    }
+  }
+
+  async function richReferences(references, target, sourceMessage) {
+    let source = target
+    if (sourceMessage) {
+      source = await resolveMessage(sourceMessage)
+      if (!source.ok) return source
+      if (source.topicId !== sourceMessage.topicId) return fail('message_unavailable')
+    }
+    const selected = new Map()
+    const available = new Map()
+    for (const { name, type, source: binding } of references) {
+      const { found } = binding.type === 'target' ? target : source
+      if (!available.has(found)) {
+        if (found.raw.noforwards || found.raw.media?.ttlSeconds !== undefined || found.chat?.hasContentProtection) {
+          return fail('telegram_forbidden')
+        }
+        available.set(found, reusableAttachments(found))
+      }
+      const media = available.get(found).get(binding.attachmentId)
+      if (media?._ !== (type === 'photo' ? 'inputPhoto' : 'inputDocument')) return fail('media_unavailable')
+      selected.set(name, media)
+    }
+    return { ok: true, selected }
+  }
+
+  async function changeRich(data, context, { edit, external }) {
+    let content, bindings, replyMarkup, sourceMessage
+    try {
+      const sourceTypes = ['file']
+      if (edit || external) sourceTypes.push('message')
+      if (edit && external) sourceTypes.push('target')
+      const parsed = richContent(data?.rich, sourceTypes)
+      content = parsed.content
+      bindings = parsed.bindings
+      sourceMessage = data.sourceMessage
+      if (external) {
+        if (!only(sourceMessage, ['chatId', 'messageId', 'topicId']) ||
+            !bindings.some(binding => binding.source?.type === 'message')) return fail('invalid_input')
+      } else if (sourceMessage !== undefined) return fail('invalid_input')
+      replyMarkup = formatButtons(data.buttons, edit)
+    } catch {
+      return fail('invalid_input')
+    }
+
+    const prepare = edit ? prepareEdit : prepareSend
+    let prepared = await prepare(data)
+    if (!prepared.ok) return prepared
+    if (edit && !prepared.found.raw.richMessage) return fail('message_unavailable')
+    const files = bindings.filter(binding => binding.file)
+    const references = bindings.filter(binding => binding.source)
+    if (files.length && (context?.streamMode === 'pipe' ||
+        typeof context?.request !== 'function' || typeof context?.callId !== 'string')) return fail('file_read_failed')
+    const signal = deadline(context, files.length ? 120_000 : 20_000)
+    let resolved
+    try {
+      signal.throwIfAborted()
+      resolved = await richReferences(references, prepared, sourceMessage)
+    } catch (error) {
+      return telegramFailure(error, 'message_unavailable')
+    }
+    if (!resolved.ok) return resolved
+
+    let directory, id
+    const staged = []
+    try {
+      if (files.length) {
+        try {
+          await mkdir(stagingRoot, { recursive: true, mode: 0o700 })
+          directory = await mkdtemp(join(stagingRoot, 'rich-'))
+          let remaining = mediaUploadLimit
+          for (const { name, file } of files) {
+            const item = await stageFile(file, join(directory, String(staged.length)), context, readDelegated, remaining, signal)
+            staged.push({ ...item, name })
+            remaining -= item.input.fileSize
+          }
+        } catch {
+          return fail('file_read_failed')
+        }
+      }
+      if (!edit) {
+        try {
+          const attachmentPayload = Object.fromEntries([
+            ...references.map(({ name, type, source }) => [name, { type, source }]),
+            ...staged.map(({ name, contentHash, input: { type, fileName, fileMime } }) =>
+              [name, { type, contentHash, fileName, fileMime }])
+          ])
+          id = randomId(external ? 'sendRichFromMessage' : 'sendRich',
+            { ...data, topicId: prepared.topicId }, context, {
+              content, replyMarkup, ...(bindings.length && { attachments: attachmentPayload }),
+              ...(sourceMessage && { sourceMessage })
+            })
+        } catch {
+          return fail('invalid_input')
+        }
+      }
+
+      const uploaded = new Map()
+      if (staged.length) {
+        try {
+          const uploadPeer = await client.resolvePeer(prepared.chat)
+          for (const { name, input } of staged) {
+            signal.throwIfAborted()
+            const media = await client._normalizeInputMedia(input, { uploadPeer, abortSignal: signal }, true)
+            uploaded.set(name, media.id)
+          }
+        } catch (error) {
+          return telegramFailure(error, 'media_unavailable')
+        }
+      }
+
+      const write = async () => {
+        signal.throwIfAborted()
+        const richMessage = { ...content, ...(bindings.length && { attachments: Object.fromEntries(
+          bindings.map(({ name }) => [name, uploaded.get(name) ?? resolved.selected.get(name)])
+        ) }) }
+        if (edit) return client.editMessage({
+          chatId: prepared.chat, message: data.messageId, richMessage,
+          replyMarkup: data.buttons === undefined ? prepared.found.raw.replyMarkup : replyMarkup
+        })
+        return client.sendRichMessage(prepared.chat, {
+          ...prepared.options, content: richMessage, replyMarkup, randomId: id, abortSignal: signal
+        })
+      }
+      try {
+        let message
+        try {
+          message = await write()
+        } catch (error) {
+          if (!references.length || !isExpiredFileReference(error)) throw error
+          signal.throwIfAborted()
+          if (edit) {
+            prepared = await prepareEdit(data)
+            if (!prepared.ok) return prepared
+            if (!prepared.found.raw.richMessage) return fail('message_unavailable')
+          }
+          resolved = await richReferences(references, prepared, sourceMessage)
+          if (!resolved.ok) return resolved
+          message = await write()
+        }
+        return edit ? await completeEdit(data, message, prepared.topicId) : await completeSend(data, message, prepared.topicId)
+      } catch (error) {
+        if (edit && error?.text === 'MESSAGE_NOT_MODIFIED') return completeEdit(data, prepared.found, prepared.topicId)
+        const code = isExpiredFileReference(error) ? 'media_unavailable' : 'outcome_unknown'
+        return telegramFailure(error, code)
+      }
+    } finally {
+      await removeStagedFiles(staged, directory)
     }
   }
 
   return {
     sendMedia: (data, context) => sendFiles(data, context, false),
     sendAlbum: (data, context) => sendFiles(data, context, true),
-    async sendRich(data, context) {
-      let content, replyMarkup, id
-      try {
-        content = richContent(data?.rich)
-        replyMarkup = formatButtons(data.buttons)
-      } catch {
-        return fail('invalid_input')
-      }
-      const prepared = await prepareSend(data)
-      if (!prepared.ok) return prepared
-      try {
-        id = randomId('sendRich', { ...data, topicId: prepared.topicId }, context, { content, replyMarkup })
-      } catch {
-        return fail('invalid_input')
-      }
-      try {
-        const signal = deadline(context, 20_000)
-        signal.throwIfAborted()
-        const message = await client.sendRichMessage(prepared.chat, {
-          ...prepared.options, content, replyMarkup, randomId: id, abortSignal: signal
-        })
-        return await completeSend(data, message, prepared.topicId)
-      } catch (error) {
-        return telegramFailure(error, 'outcome_unknown')
-      }
-    },
-    async editRich(data, context) {
-      let richMessage, replyMarkup
-      try {
-        richMessage = richContent(data?.rich)
-        replyMarkup = formatButtons(data.buttons, true)
-      } catch {
-        return fail('invalid_input')
-      }
-      const prepared = await prepareEdit(data)
-      if (!prepared.ok) return prepared
-      if (!prepared.found.raw.richMessage) return fail('message_unavailable')
-      try {
-        context?.signal?.throwIfAborted()
-        const message = await client.editMessage({
-          chatId: prepared.chat, message: data.messageId, richMessage,
-          replyMarkup: data.buttons === undefined ? prepared.found.raw.replyMarkup : replyMarkup
-        })
-        return await completeEdit(data, message, prepared.topicId)
-      } catch (error) {
-        if (error?.text === 'MESSAGE_NOT_MODIFIED') return completeEdit(data, prepared.found, prepared.topicId)
-        return telegramFailure(error, 'outcome_unknown')
-      }
-    }
+    sendRich: (data, context) => changeRich(data, context, { edit: false, external: false }),
+    editRich: (data, context) => changeRich(data, context, { edit: true, external: false }),
+    sendRichFromMessage: (data, context) => changeRich(data, context, { edit: false, external: true }),
+    editRichFromMessage: (data, context) => changeRich(data, context, { edit: true, external: true })
   }
 }
 
@@ -355,7 +483,7 @@ export async function runMessageStream({ method, data, ...context }, methods, sp
       await watcher.ready
       signal.throwIfAborted()
       try {
-        result = await methods[operation.method]({ ...data, ...body }, { ...context, signal })
+        result = await methods[operation.method]({ ...data, ...body }, { ...context, signal, streamMode: 'pipe' })
       } catch {
         result = fail('outcome_unknown')
       }

@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import Long from 'long'
+import { createTelegramClient } from '../src/telegram.mjs'
+
+const botId = '42'
+const initialState = { _: 'updates.state', pts: 10, qts: 1, date: 1_800_000_000, seq: 2, unreadCount: 0 }
+const nextState = { ...initialState, pts: 11, date: initialState.date + 1, seq: 3 }
+
+const testClient = () => createTelegramClient({ apiId: 123, usePfs: false, disableUpdates: false, catchUp: true })
+
+test('a restarted mtcute client requests missed updates from the durable per-bot cursor', { timeout: 10_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'telegram-updates-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { startRecoveringUpdates } = await import('../src/update-recovery.mjs')
+  const calls = []
+  const first = testClient()
+  const empty = { _: 'updates.differenceEmpty', date: initialState.date, seq: initialState.seq }
+  first._client.call = async request => {
+    calls.push(request)
+    return request._ === 'updates.getState' ? initialState : empty
+  }
+  const firstCatchUp = catchUpFinished(first)
+  try {
+    await startRecoveringUpdates(first, { directory, botId, handleUpdate() {} })
+    await firstCatchUp
+  } finally {
+    await first.destroy()
+  }
+  assert.equal(calls[0]._, 'updates.getState')
+
+  const restarted = testClient()
+  const seen = []
+  restarted._client.call = async request => {
+    assert.deepEqual(request, { _: 'updates.getDifference', pts: 10, qts: 1, date: 1_800_000_000 })
+    return {
+      _: 'updates.difference', newMessages: [], newEncryptedMessages: [], users: [], chats: [],
+      otherUpdates: [{ _: 'updateDeleteMessages', messages: [900], pts: 11, ptsCount: 1 }],
+      state: nextState
+    }
+  }
+  const restartedCatchUp = catchUpFinished(restarted)
+  const handled = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  try {
+    await startRecoveringUpdates(restarted, { directory, botId, async handleUpdate(update) {
+      handled.resolve()
+      await release.promise
+      seen.push([update.name, update.data.messageIds])
+    } })
+    await handled.promise
+    const before = testClient()
+    try {
+      const observed = Promise.withResolvers()
+      before._client.call = async request => {
+        observed.resolve(request)
+        return empty
+      }
+      const beforeCatchUp = catchUpFinished(before)
+      await startRecoveringUpdates(before, { directory, botId, handleUpdate() {} })
+      assert.deepEqual(await observed.promise, { _: 'updates.getDifference', pts: 10, qts: 1, date: 1_800_000_000 })
+      await beforeCatchUp
+    } finally {
+      release.resolve()
+      await before.destroy()
+    }
+    await restartedCatchUp
+    assert.deepEqual(seen, [['delete_message', [900]]])
+  } finally {
+    release.resolve()
+    await restarted.destroy()
+  }
+
+  const next = testClient()
+  try {
+    const observed = Promise.withResolvers()
+    next._client.call = async request => {
+      observed.resolve(request)
+      return empty
+    }
+    await startRecoveringUpdates(next, { directory, botId, handleUpdate() {} })
+    assert.deepEqual(await observed.promise, { _: 'updates.getDifference', pts: 11, qts: 1, date: 1_800_000_001 })
+  } finally {
+    await next.destroy()
+  }
+})
+
+test('a failed delivery leaves its batch replayable from the previous checkpoint', { timeout: 10_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'telegram-updates-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { startRecoveringUpdates } = await import('../src/update-recovery.mjs')
+  const first = testClient()
+  const failures = Promise.withResolvers()
+  const difference = {
+    _: 'updates.difference', newMessages: [], newEncryptedMessages: [], users: [], chats: [],
+    otherUpdates: [
+      { _: 'updateDeleteMessages', messages: [900], pts: 11, ptsCount: 1 },
+      { _: 'updateDeleteMessages', messages: [901], pts: 12, ptsCount: 1 }
+    ],
+    state: { ...nextState, pts: 12 }
+  }
+  first._client.call = async request => request._ === 'updates.getState' ? initialState : difference
+  const attempted = []
+  try {
+    await startRecoveringUpdates(first, { directory, botId, handleUpdate(update) {
+      attempted.push(...update.data.messageIds)
+      throw new Error('Failed to publish')
+    }, onFailure: failures.resolve })
+    await failures.promise
+    assert.deepEqual(attempted, [900])
+  } finally {
+    await first.destroy()
+  }
+
+  const retry = testClient()
+  const seen = []
+  try {
+    retry._client.call = async request => {
+      assert.deepEqual(request, { _: 'updates.getDifference', pts: 10, qts: 1, date: 1_800_000_000 })
+      return difference
+    }
+    const finished = catchUpFinished(retry)
+    await startRecoveringUpdates(retry, { directory, botId, handleUpdate(update) {
+      seen.push(...update.data.messageIds)
+    } })
+    await finished
+    assert.deepEqual(seen, [900, 901])
+  } finally {
+    await retry.destroy()
+  }
+})
+
+test('mtcute recovers a known channel with the original access hash and cursor', { timeout: 10_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'telegram-channel-updates-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { startRecoveringUpdates } = await import('../src/update-recovery.mjs')
+  const baseDifference = {
+    _: 'updates.difference', newMessages: [], newEncryptedMessages: [], users: [], chats: [], state: nextState
+  }
+  const first = testClient()
+  const accessHash = Long.fromString('7115649427817021138')
+  await first.storage.self.storeFrom({ _: 'user', id: 42, bot: true, firstName: 'Test' })
+  first._client.call = async request => {
+    if (request._ === 'updates.getState') return initialState
+    const difference = {
+      ...baseDifference,
+      otherUpdates: [{ _: 'updateDeleteChannelMessages', channelId: 123, messages: [900], pts: 21, ptsCount: 1 }],
+      chats: [{ _: 'channelForbidden', id: 123, title: 'A channel', megagroup: true, accessHash }]
+    }
+    // Keep the storage side effect of the SDK call wrapper while avoiding network access.
+    await first.storage.peers.updatePeersFrom(difference)
+    return difference
+  }
+  const statesBeforeDelivery = []
+  try {
+    const finished = catchUpFinished(first)
+    await startRecoveringUpdates(first, { directory, botId, async handleUpdate() {
+      const saved = JSON.parse(await readFile(join(directory, 'updates-42.json'), 'utf8'))
+      statesBeforeDelivery.push(saved.state)
+    } })
+    await finished
+    assert.deepEqual(statesBeforeDelivery, [[10, 1, 1_800_000_000, 2]])
+  } finally {
+    await first.destroy()
+  }
+
+  const resumed = testClient()
+  await resumed.storage.self.storeFrom({ _: 'user', id: 42, bot: true, firstName: 'Test' })
+  const requests = []
+  const seen = []
+  resumed._client.call = async request => {
+    requests.push(request)
+    if (requests.length > 2) throw new Error('Unexpected follow-up request')
+    if (request._ === 'updates.getDifference') return {
+      ...baseDifference,
+      otherUpdates: [{ _: 'updateChannelTooLong', channelId: 123, pts: 25 }]
+    }
+    return {
+      _: 'updates.channelDifference', final: true, pts: 25, newMessages: [], users: [], chats: [],
+      otherUpdates: [{ _: 'updateDeleteChannelMessages', channelId: 123, messages: [901], pts: 25, ptsCount: 4 }]
+    }
+  }
+  try {
+    const finished = catchUpFinished(resumed)
+    await startRecoveringUpdates(resumed, { directory, botId, handleUpdate(update) {
+      seen.push(...update.data.messageIds)
+    } })
+    await finished
+    assert.deepEqual(requests.map(request => request._), ['updates.getDifference', 'updates.getChannelDifference'])
+    assert.equal(requests[1].pts, 21)
+    assert.equal(requests[1].channel.channelId, 123)
+    assert.equal(requests[1].channel.accessHash.toString(), '7115649427817021138')
+    assert.deepEqual(seen, [901])
+  } finally {
+    await resumed.destroy()
+  }
+})
+
+function catchUpFinished(client) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Update catch-up did not finish')), 4_000)
+    const listener = state => {
+      if (state !== 'connected') return
+      clearTimeout(timer)
+      client.onConnectionState.remove(listener)
+      resolve()
+    }
+    client.onConnectionState.add(listener)
+  })
+}
