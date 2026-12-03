@@ -34,7 +34,10 @@ const prefix = 'telegram.message.'
 const methods = new Map([
   ...['get', 'send', 'edit', 'delete', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich']
     .map(name => [prefix + name, name]),
-  ['telegram.callback.answer', 'answerCallback']
+  ['telegram.callback.answer', 'answerCallback'],
+  ['telegram.chat.get', 'getChat'],
+  ['telegram.topic.get', 'getTopic'],
+  ['telegram.chat.setAction', 'setChatAction']
 ])
 const streamMethods = new Set(['sendStream', 'editStream', 'sendRichStream', 'editRichStream']
   .map(name => prefix + name))

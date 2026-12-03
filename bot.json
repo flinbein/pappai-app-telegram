@@ -32,10 +32,53 @@
           }
         },
         "features": {
+          "telegram": {
+            "type": "document",
+            "version": "1",
+            "description": "Telegram bot status, chats, topics, messages, media and callbacks.",
+            "doc": "Use pappai_help with features [\"telegram\",\"telegram.**\"] and doc: true to browse, or select a specific operation with schema: true and doc: true. Use pappai_call for JSON methods and pappai_stream_open with mode \"pipe\" for pipe methods. Grant only the Telegram methods and events needed by the caller."
+          },
+          "telegram.bot": {
+            "type": "document",
+            "version": "1",
+            "description": "Telegram bot connection and authorization.",
+            "doc": "Use telegram.bot.getStatus to inspect the connection. When it reports authorization_required, an authorized operator can call telegram.bot.reauthorize after checking the bot and authorizer APP options. Configure botToken as a secret. The bot passes it privately to the authorizer by pipe and retains the private MTProto session."
+          },
+          "telegram.message": {
+            "type": "document",
+            "version": "1",
+            "description": "Read, send, edit and delete messages, and subscribe to message updates.",
+            "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Use topicId in method inputs and event permission filters to scope forum access. See telegram.message.retries for sends and telegram.message.streams for large text and rich-message bodies."
+          },
+          "telegram.message.retries": {
+            "type": "document",
+            "version": "1",
+            "description": "Retry one Telegram send with a stable operation identity.",
+            "doc": "For one logical send, use either a stable idempotencyKey chosen before the first attempt or retryOfCallId set to the first failed call’s structuredContent.callId. Keep the same payload and the first key or ID across retries. A new message or dice roll needs a new key or call. Telegram controls the deduplication window. outcome_unknown can mean the send happened without a confirmed message ID. For a pipe send, keep the same idempotencyKey in the stream input and send the same body again if the stream result is lost."
+          },
+          "telegram.message.streams": {
+            "type": "document",
+            "version": "1",
+            "description": "Send or edit large ordinary and rich-message bodies over a pipe.",
+            "doc": "Open with pappai_stream_open in pipe mode and put the address in input. Write the UTF-8 JSON body as base64 chunks with pappai_stream_write, close stdin with pappai_stream_close_input, then read the stream to exit with pappai_stream_read. Decode and concatenate stdout before parsing its JSON result. Confirm success with exit code 0 and result.ok. The JSON body limit is 256 KiB and Telegram’s content limits still apply. To retry an uncertain pipe send, set a stable idempotencyKey in the stream input before the first attempt."
+          },
+          "telegram.media": {
+            "type": "document",
+            "version": "1",
+            "description": "Download Telegram attachments to caller files or stream their bytes.",
+            "doc": "Start with telegram.message.get to inspect attachment IDs. Use telegram.media.download with one top-level create or write grant for the caller’s destination, or use telegram.media.stream for raw stdout bytes. For uploads, see telegram.message.sendMedia and telegram.message.sendAlbum."
+          },
+          "telegram.callback": {
+            "type": "document",
+            "version": "1",
+            "description": "Handle inline keyboard callbacks.",
+            "doc": "Subscribe to telegram.callback.received and answer an event with telegram.callback.answer. Carry its chatId, messageId, callbackId and topicId when present. Callback IDs expire after 60 seconds or after the APP restarts."
+          },
           "telegram.bot.getStatus": {
             "type": "method",
             "version": "1",
             "description": "Inspect the bot connection and authorization state.",
+            "doc": "Call with data {}. Read the connection state and public bot identity. Subscribe to telegram.bot.statusChanged if you need change notifications.",
             "schema": {
               "input": {
                 "type": "object",
@@ -47,6 +90,7 @@
             "type": "method",
             "version": "1",
             "description": "Request and validate a replacement Telegram session.",
+            "doc": "Call with data {} only when replacing the saved authorization is intended. The bot uses its configured authorizerAppId and secret botToken. Inspect telegram.bot.getStatus for the resulting state. Restart the APP after changing its options so the process uses the new configuration.",
             "schema": {
               "input": {
                 "type": "object",
@@ -57,12 +101,14 @@
           "telegram.bot.statusChanged": {
             "type": "event",
             "version": "1",
-            "description": "The bot connection or authorization state changed."
+            "description": "The bot connection or authorization state changed.",
+            "doc": "Carries the connection state, current public bot identity when available and occurredAt."
           },
           "telegram.message.get": {
             "type": "method",
             "version": "1",
             "description": "Read a Telegram message by its chat and ID. Check the message topic when provided.",
+            "doc": "Pass chatId and messageId. To scope the read or check membership in a forum topic, also pass topicId. The result includes attachmentId values, which identify available attachments for telegram.media.download and telegram.media.stream.",
             "schema": {
               "input": {
                 "type": "object",
@@ -349,6 +395,7 @@
             "type": "method",
             "version": "1",
             "description": "Send text to a Telegram chat or reply within a verified topic.",
+            "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Send ordinary text with optional entities and inline buttons. See telegram.message.retries and telegram.message.sendStream.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.send\",\n  \"data\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"text\": \"Update received.\",\n    \"idempotencyKey\": \"update-78-v1\"\n  }\n}\n```",
             "schema": {
               "input": {
                 "type": "object",
@@ -746,6 +793,7 @@
             "type": "event",
             "version": "1",
             "description": "A bounded summary of a new Telegram message.",
+            "doc": "A bounded new-message summary. Use chatId, message.messageId and topicId when present with telegram.message.get to read the full snapshot. origin distinguishes Telegram updates from messages generated by a pappai method.",
             "schema": {
               "data": {
                 "type": "object",
@@ -875,6 +923,7 @@
             "type": "method",
             "version": "1",
             "description": "Edit the bot’s text or inline keyboard after checking the message address.",
+            "doc": "Pass the message address and new text, new buttons, or both. The APP checks that the message belongs to its bot. Omit buttons to preserve the keyboard, or send buttons: [] to clear it. Supply entities only with new text. Use editRich to edit a rich message.",
             "schema": {
               "input": {
                 "type": "object",
@@ -1262,7 +1311,7 @@
             "type": "method",
             "version": "1",
             "description": "Delete a Telegram message for everyone when Telegram permits it, and confirm it is gone.",
-            "doc": "The APP verifies the chat and the topic if provided, then attempts deletion through Telegram regardless of the sender or message age. It returns success only after Telegram confirms the message is gone. If the result cannot be confirmed, it returns outcome_unknown.",
+            "doc": "The APP verifies the chat and the topic if provided and attempts deletion regardless of sender or message age. Telegram decides whether the bot may delete the target. Success confirms the message is gone. outcome_unknown means deletion could not be confirmed.",
             "schema": {
               "input": {
                 "type": "object",
@@ -1331,6 +1380,7 @@
             "type": "method",
             "version": "1",
             "description": "Answer a recent callback matching this chat, message and optional topic.",
+            "doc": "Promptly send the exact callback address from telegram.callback.received. Add text for a notification of up to 200 characters and set alert: true for a modal alert. callback_expired means the callback is missing or expired. A callback ID is consumed when the APP attempts the Telegram answer.",
             "schema": {
               "input": {
                 "type": "object",
@@ -1413,6 +1463,7 @@
             "type": "event",
             "version": "1",
             "description": "A Telegram message was edited.",
+            "doc": "A bounded edited-message summary. Use chatId, message.messageId and topicId when present to read the current message. Filter by origin if handlers should ignore edits initiated through pappai.",
             "schema": {
               "data": {
                 "type": "object",
@@ -1542,6 +1593,7 @@
             "type": "event",
             "version": "1",
             "description": "A Telegram message was deleted from a known chat.",
+            "doc": "A deletion with a verified chat address and optional topicId. Use chatId and messageId to remove the message from local state.",
             "schema": {
               "data": {
                 "type": "object",
@@ -1585,6 +1637,7 @@
             "type": "event",
             "version": "1",
             "description": "Telegram confirmed a deletion without identifying the chat.",
+            "doc": "Carries only a Telegram messageId when its chat could not be established. It requires separate event permission. Use the chat-scoped deleted event for handlers that need an identified chat or topic.",
             "schema": {
               "data": {
                 "type": "object",
@@ -1606,6 +1659,7 @@
             "type": "event",
             "version": "1",
             "description": "A user pressed a callback button on a message in an ordinary Telegram chat.",
+            "doc": "Provides the callback address and userId. Read data for UTF-8 callback data or decode dataBase64 for the original bytes. Use telegram.callback.answer before the callback ID expires.",
             "schema": {
               "data": {
                 "type": "object",
@@ -1663,6 +1717,7 @@
             "type": "method",
             "version": "1",
             "description": "Roll Telegram dice with a retryable send ID.",
+            "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Omit emoji for 🎲. Give each deliberate new roll a new operation identity. See telegram.message.retries after an uncertain send.",
             "schema": {
               "input": {
                 "type": "object",
@@ -1968,6 +2023,7 @@
             "type": "method",
             "version": "1",
             "description": "Download a message attachment to a caller file authorized by delegation.",
+            "doc": "Use telegram.message.get to find the attachmentId when several attachments are available. Put destinationPath in data and the same absolute caller-view path in a top-level create or write array alongside node, method and data. create requires a new file in an existing directory. write can replace an existing file or create one. The caller must be allowed to write the destination; the grant allows this method to access it. Interrupted writes can leave a partial file. A successful response includes bytesWritten.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.media.download\",\n  \"data\": {\n    \"chatId\": \"123456789\",\n    \"messageId\": 78,\n    \"destinationPath\": \"/tmp/download.png\"\n  },\n  \"create\": [\n    \"/tmp/download.png\"\n  ]\n}\n```",
             "schema": {
               "input": {
                 "type": "object",
@@ -2053,6 +2109,7 @@
             "type": "method",
             "version": "1",
             "description": "Stream one confirmed message attachment as raw stdout bytes.",
+            "doc": "Open a pipe with chatId, messageId, an optional topicId and attachmentId if needed. No destination path or file grant is needed. Close stdin, then decode the base64 stdout chunks from pappai_stream_read as raw bytes. Read until exit and accept the bytes only after exit code 0.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.media.stream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"messageId\": 78\n  },\n  \"mode\": \"pipe\"\n}\n```",
             "pipe": true,
             "schema": {
               "input": {
@@ -2089,7 +2146,7 @@
             "type": "method",
             "version": "1",
             "description": "Send media from a caller file. Delegate its path in the pappai call’s top-level read list.",
-            "doc": "Set media.source.path in data and pass that same absolute path in read alongside node, method and data in pappai_call. The calling APP must be able to read the file. The CLI --permissions flag narrows existing permissions and does not delegate a file.",
+            "doc": "Use an absolute path visible and readable to the caller. Put that same path in the top-level read array next to node, method and data to let the bot read it for this call. The path in data selects the file. The caller’s own ability to read it, and the CLI --permissions flag, do not delegate it. Set media.source to {type:\"file\",path:\"/absolute/path\"} and choose the Telegram media type in media.type. Up to 256 MiB may be staged per call. See telegram.message.retries.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendMedia\",\n  \"data\": {\n    \"chatId\": \"123456789\",\n    \"media\": {\n      \"type\": \"photo\",\n      \"source\": {\n        \"type\": \"file\",\n        \"path\": \"/tmp/lighthouse.png\"\n      }\n    }\n  },\n  \"read\": [\n    \"/tmp/lighthouse.png\"\n  ]\n}\n```",
             "schema": {
               "input": {
                 "type": "object",
@@ -2830,6 +2887,7 @@
             "type": "method",
             "version": "1",
             "description": "Send 2 to 10 compatible attachments read from delegated caller files.",
+            "doc": "Use an absolute path visible and readable to the caller. Put that same path in the top-level read array next to node, method and data to let the bot read it for this call. The path in data selects the file. The caller’s own ability to read it, and the CLI --permissions flag, do not delegate it. List every source file in read. Supply 2 to 10 items in display order. Photos and videos can be mixed; use only audio items or only document items for those album types. The combined upload limit is 256 MiB. Keep item order, content and files identical across retries. See telegram.message.retries.",
             "schema": {
               "input": {
                 "type": "object",
@@ -3368,6 +3426,7 @@
             "type": "method",
             "version": "1",
             "description": "Send a Telegram rich message from Markdown or HTML.",
+            "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set rich to {format,body} with markdown or html as the format. Supply inline buttons separately. See telegram.message.retries and telegram.message.sendRichStream.",
             "schema": {
               "input": {
                 "type": "object",
@@ -3738,6 +3797,7 @@
             "type": "method",
             "version": "1",
             "description": "Edit the bot’s rich message using Markdown or HTML.",
+            "doc": "Pass the address of the bot’s rich message and set rich to {format,body} with markdown or html as the format. Omit buttons to preserve the keyboard or set buttons: [] to clear it. Use telegram.message.editRichStream for larger bodies.",
             "schema": {
               "input": {
                 "type": "object",
@@ -4099,6 +4159,7 @@
             "type": "method",
             "version": "1",
             "description": "Send ordinary text with a UTF-8 JSON pipe body and read the result on stdout.",
+            "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"text\":\"Update received.\"} with optional entities or buttons. See telegram.message.streams for the pipe sequence.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendStream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"idempotencyKey\": \"update-78-v1\"\n  },\n  \"mode\": \"pipe\"\n}\n```",
             "pipe": true,
             "schema": {
               "input": {
@@ -4140,6 +4201,7 @@
             "type": "method",
             "version": "1",
             "description": "Edit ordinary text with a UTF-8 JSON pipe body and read the result on stdout.",
+            "doc": "Put chatId, messageId and optional topicId in input. Send a body with text and optional entities or buttons. For a keyboard-only edit, use telegram.message.edit. See telegram.message.streams for the pipe sequence.",
             "pipe": true,
             "schema": {
               "input": {
@@ -4172,6 +4234,7 @@
             "type": "method",
             "version": "1",
             "description": "Send a rich message with a UTF-8 JSON pipe body and read the result on stdout.",
+            "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"rich\":{\"format\":\"markdown\",\"body\":\"**Update received.**\"}} with optional buttons. See telegram.message.streams for the pipe sequence.",
             "pipe": true,
             "schema": {
               "input": {
@@ -4213,6 +4276,7 @@
             "type": "method",
             "version": "1",
             "description": "Edit a rich message with a UTF-8 JSON pipe body and read the result on stdout.",
+            "doc": "Put chatId, messageId and optional topicId in input. Send a body with rich: {format,body} and optional buttons. Use markdown or html. See telegram.message.streams for the pipe sequence.",
             "pipe": true,
             "schema": {
               "input": {
@@ -4238,6 +4302,236 @@
                   "messageId"
                 ],
                 "additionalProperties": false
+              }
+            }
+          },
+          "telegram.chat": {
+            "type": "document",
+            "version": "1",
+            "description": "Read Telegram chat names and set chat actions.",
+            "doc": "Use a decimal string for chatId. Use telegram.chat.get to read the current name of the chat and telegram.topic.get to look up a forum topic title. For telegram.chat.setAction in a known forum topic, also supply its topicId."
+          },
+          "telegram.chat.get": {
+            "type": "method",
+            "version": "1",
+            "description": "Read the current name of a Telegram chat.",
+            "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\"} in data. Groups and channels return the current title. Private chats return the peer’s display name. The call needs a permit for this chat.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  }
+                },
+                "required": [
+                  "chatId"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "chatId": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]{0,15}$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "chatId",
+                      "title"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.chat.setAction": {
+            "type": "method",
+            "version": "1",
+            "description": "Show or clear the short-lived typing status in a Telegram chat or topic.",
+            "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42,\"action\":\"typing\"} in data. Omit topicId for a whole-chat call that your permit allows. A topic-specific permit requires topicId. The status expires automatically within a few seconds. To keep it visible, refresh while working and send action \"cancel\" when idle. This operation publishes no Telegram message.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "action": {
+                    "enum": [
+                      "typing",
+                      "cancel"
+                    ]
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "action"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.topic": {
+            "type": "document",
+            "version": "1",
+            "description": "Read metadata for a known Telegram forum topic.",
+            "doc": "A topic is scoped to its forum chat. Supply a decimal string chatId and a numeric topicId for a lookup. In a forum, topicId 1 is General."
+          },
+          "telegram.topic.get": {
+            "type": "method",
+            "version": "1",
+            "description": "Read the current title of a Telegram forum topic by chat and topic ID.",
+            "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. Grant the method for this chat and topic. The bot reads the current title from Telegram. A missing, deleted or unsupported topic may return topic_unavailable.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "topicId"
+                ]
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "chatId": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]{0,15}$"
+                      },
+                      "topicId": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "chatId",
+                      "topicId",
+                      "title"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               }
             }
           }

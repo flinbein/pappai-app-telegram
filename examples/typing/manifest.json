@@ -1,0 +1,27 @@
+{
+  "options": {
+    "agentId": {"type":"text","label":"Agent node ID","required":true},
+    "botId": {"type":"text","label":"Telegram bot APP node ID","required":true},
+    "chatId": {"type":"text","label":"Telegram chat ID","required":true},
+    "topicId": {"type":"text","label":"Telegram forum topic ID"}
+  },
+  "run": {
+    "main": {
+      "settings": {
+        "features": {},
+        "rpc": {
+          "command": "node",
+          "args": ["typing.mjs"],
+          "env": {
+            "AGENT_NODE_ID": {"from":"options","select":"/agentId"},
+            "TELEGRAM_BOT_APP_ID": {"from":"options","select":"/botId"},
+            "TELEGRAM_CHAT_ID": {"from":"options","select":"/chatId"},
+            "TELEGRAM_TOPIC_ID": {"from":"options","select":"/topicId"}
+          }
+        }
+      },
+      "executors": {"mode":"persistent","idleTimeoutMs":null}
+    }
+  },
+  "subscriptions": [{"events":"agent.status.updated"}]
+}

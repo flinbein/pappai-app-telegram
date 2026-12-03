@@ -1,0 +1,142 @@
+{
+  "options": {
+    "retentionDays": {
+      "type": "text",
+      "label": "Search retention in whole days",
+      "default": "30"
+    }
+  },
+  "subscriptions": [
+    { "node": ".", "events": "$.node.init" },
+    { "node": ".", "events": "$.app.restarted" },
+    { "node": ".", "events": "$.app.executors.failed" },
+    {
+      "node": ".",
+      "events": {
+        "$.lifecycle.statusChanged": {
+          "type": "object",
+          "required": ["status"],
+          "properties": { "status": { "const": "working" } }
+        }
+      }
+    }
+  ],
+  "run": {
+    "main": {
+      "settings": {
+        "rpc": {
+          "command": "node",
+          "args": ["src/store.mjs"],
+          "env": {
+            "TELEGRAM_STORE_RETENTION_DAYS": { "from": "options", "select": "/retentionDays" }
+          }
+        },
+        "features": {
+          "telegram": {
+            "type": "document",
+            "version": "1",
+            "description": "Work with Telegram message history.",
+            "doc": "This optional APP indexes authorized events from one or more Telegram bot APPs. Its local search and the source bot's message methods require separate permissions."
+          },
+          "telegram.history": {
+            "type": "document",
+            "version": "1",
+            "description": "Find messages in this APP's local Telegram index.",
+            "doc": "Configure personal subscriptions and event permits separately for telegram.message.created, telegram.message.edited and telegram.message.deleted on each source bot APP. Require chatId in chat-scoped permits, and require both chatId and topicId in topic-scoped permits. Grant this history APP telegram.message.get on the same addresses for full indexing. Optionally authorize and subscribe separately to telegram.message.deletedUnresolved to process deletions from the source bot's entire shared sequence of private chats and basic groups. The retentionDays option defaults to 30 and counts from the original message date. Searching the index requires its own permit on this history APP. Once saved, messages remain searchable for their retention period or until a subscribed deletion is received."
+          },
+          "telegram.history.search": {
+            "type": "method",
+            "version": "1",
+            "description": "Search indexed Telegram messages and return their addresses and filter metadata.",
+            "doc": "Call with pappai_call on the history APP with data such as {\"botAppId\":\"telegram-bot\",\"chatId\":\"-1001234567890\",\"topicId\":42,\"query\":\"weekly report*\"}. The botAppId is the source bot APP. Omitting chatId searches all of that bot's records in this index if your permit allows it. Always provide chatId with topicId. Words must all match, double quotes select a phrase, and a final * on an unquoted word matches prefixes. Search ignores case and treats Russian е and ё as equivalent. Leave query out for a metadata-only filter. fromDate is inclusive and toDate is exclusive. A date without a time means midnight UTC. attachmentType image finds Telegram photos and image documents. Results are ordered newest first. For the next page, send nextCursor as cursor with exactly the same arguments. Read the current full message separately with telegram.message.get on the source bot and the returned address.",
+            "schema": {
+              "input": {
+                "type": "object",
+                "required": ["botAppId"],
+                "additionalProperties": false,
+                "properties": {
+                  "botAppId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+                  "chatId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                  "topicId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                  "query": { "type": "string", "minLength": 1, "maxLength": 512 },
+                  "senderId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                  "fromDate": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "string", "format": "date-time" }] },
+                  "toDate": { "anyOf": [{ "type": "string", "format": "date" }, { "type": "string", "format": "date-time" }] },
+                  "kind": { "enum": ["text", "media", "rich", "service", "unsupported"] },
+                  "hasFiles": { "type": "boolean" },
+                  "attachmentType": { "const": "image" },
+                  "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+                  "cursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+                },
+                "dependentRequired": { "topicId": ["chatId"] }
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["ok", "messages"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": { "const": true },
+                      "messages": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "required": ["botAppId", "chatId", "messageId", "sentAt", "kind", "hasFiles", "attachmentTypes"],
+                          "additionalProperties": false,
+                          "properties": {
+                            "botAppId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+                            "chatId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                            "topicId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                            "messageId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                            "sentAt": { "type": "string", "format": "date-time" },
+                            "editedAt": { "type": "string", "format": "date-time" },
+                            "senderId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                            "kind": { "enum": ["text", "media", "rich", "service", "unsupported"] },
+                            "hasFiles": { "type": "boolean" },
+                            "attachmentTypes": { "type": "array", "uniqueItems": true, "items": { "const": "image" } }
+                          }
+                        }
+                      },
+                      "nextCursor": { "type": "string", "minLength": 1, "maxLength": 512 }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["ok", "code"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "ok": { "const": false },
+                      "code": { "enum": ["invalid_input", "invalid_cursor"] }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.history.message.deleted": {
+            "type": "event",
+            "version": "1",
+            "description": "The index resolved a bot deletion to one previously indexed message.",
+            "doc": "Published for an address the index recovered from telegram.message.deletedUnresolved. Subscribe on this history APP and restrict the event by botAppId, chatId and, where needed, topicId. Direct Telegram deletion events are available separately from the source bot APP.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "required": ["botAppId", "chatId", "messageId"],
+                "additionalProperties": false,
+                "properties": {
+                  "botAppId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$" },
+                  "chatId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                  "topicId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                  "messageId": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+                }
+              }
+            }
+          }
+        }
+      },
+      "executors": { "mode": "persistent", "idleTimeoutMs": null, "maxRestarts": 3 }
+    }
+  }
+}

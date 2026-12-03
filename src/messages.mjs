@@ -16,9 +16,9 @@ const entityNames = {
   pre: 'messageEntityPre', textLink: 'messageEntityTextUrl'
 }
 const entityTypes = new Map(Object.entries(entityNames).map(([name, raw]) => [raw, name]))
-const identifier = id => Number.isInteger(id) && id > 0 && id <= 0x7fffffff
+export const identifier = id => Number.isInteger(id) && id > 0 && id <= 0x7fffffff
 
-function parseChatId(id) {
+export function parseChatId(id) {
   if (typeof id !== 'string' || !/^-?[1-9][0-9]{0,15}$/.test(id)) return
   const parsed = Number(id)
   return Number.isSafeInteger(parsed) && String(parsed) === id ? parsed : undefined

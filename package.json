@@ -9,6 +9,8 @@
   "files": [
     "authorizer.json",
     "bot.json",
+    "store.json",
+    "examples/typing/",
     "src/"
   ],
   "publishConfig": {

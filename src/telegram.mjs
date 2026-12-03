@@ -4,6 +4,7 @@ import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcu
 import { createMessageMethods, formatText, inlineButtons, telegramFailure } from './messages.mjs'
 import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
+import { createChatMethods } from './chats.mjs'
 
 class QuietPlatform extends NodePlatform {
   getDefaultLogLevel() { return 0 }
@@ -97,7 +98,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     })
     return {
       bot,
-      messages: { ...messages, ...outgoing, media: createMediaMethods(client, messages.find) },
+      messages: { ...messages, ...outgoing, ...createChatMethods(client), media: createMediaMethods(client, messages.find) },
       verify,
       activate: () => client.startUpdatesLoop(),
       close: () => client.destroy()
