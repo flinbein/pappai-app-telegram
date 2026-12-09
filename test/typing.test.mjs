@@ -4,8 +4,8 @@ import { PassThrough, Writable } from 'node:stream'
 import test from 'node:test'
 import { runTypingProcess } from '../examples/typing/typing.mjs'
 
-const config = { agentId: 'agent-id', botId: 'bot-app-id', chatId: '-1000000000642', topicId: '42' }
-const eventName = 'agent.status.updated'
+const config = { agentId: 'agent-id', session: 'telegram-topic', botId: 'bot-app-id', chatId: '-1000000000642', topicId: '42' }
+const eventName = 'agent.session.status.updated'
 
 function fixture(options = config) {
   const input = new PassThrough()
@@ -24,7 +24,7 @@ function fixture(options = config) {
   const send = record => input.write(JSON.stringify(record) + '\n')
   return {
     requests, active, send,
-    status(status, from = config.agentId, data = {}) { send({ event: eventName, from, data: { status, ...data } }) },
+    status(status, from = config.agentId, data = {}) { send({ event: eventName, from, data: { status, session: config.session, ...data } }) },
     reply(index, result = { ok: true }) { send({ id: requests[index].id, result }) },
     refresh() { return [...active].find(timer => timer.delay === 4000) },
     fire(handle) { active.delete(handle); handle.callback() },
@@ -50,6 +50,8 @@ test('typing renews a verified working status once per refresh and cancels on id
     app.fire(refresh)
     assert.equal(app.requests[1].params.data.action, 'typing')
     const stale = app.refresh()
+    app.status('idle', config.agentId, { session: 'other-topic' })
+    assert.ok(app.refresh())
     app.status('idle')
     app.status('idle')
     await setImmediate()
@@ -92,7 +94,7 @@ test('a late callback from an older working period cannot renew a later period',
 })
 
 test('malformed configuration is rejected before receiving any status', async () => {
-  for (const invalid of [{ ...config, botId: '' }, { ...config, chatId: '1.0' }, { ...config, topicId: '0' }]) {
+  for (const invalid of [{ ...config, session: '' }, { ...config, botId: '' }, { ...config, chatId: '1.0' }, { ...config, topicId: '0' }]) {
     await assert.rejects(runTypingProcess({ input: new PassThrough(), output: new PassThrough(), config: invalid }),
       /Invalid typing configuration/)
   }

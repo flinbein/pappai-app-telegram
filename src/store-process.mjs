@@ -69,6 +69,8 @@ export async function runStoreProcess({ store, input, output }) {
     }
   }
 
+  input.once('close', stop)
+  lines.on('error', stop)
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   try {
@@ -85,6 +87,7 @@ export async function runStoreProcess({ store, input, output }) {
   } finally {
     clearInterval(poll)
     for (const request of requests.values()) clearTimeout(request.timer)
+    input.off('close', stop)
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
   }

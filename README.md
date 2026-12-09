@@ -4,23 +4,23 @@ The Telegram authorizer and bot are separate pappai process APPs. An administrat
 
 ## Install
 
-Install the package in a workspace directory on the pappai host with `npm install @flinbein/pappai-app-telegram`. Use the manifests under `node_modules/@flinbein/pappai-app-telegram`. The process sandbox must be able to read the package and run Node.js and the installed `pappai` CLI. When developing from a source checkout, use `npm ci` in that checkout.
+This release requires a pappai controller with named INSTANCE manifests and the current process runner. Install the package in a workspace directory on the pappai host with `npm install @flinbein/pappai-app-telegram`. Select the `main` configuration with the `process` runner for each manifest under `node_modules/@flinbein/pappai-app-telegram`. Grant each APP read access to its manifest and package directory, and grant the authorizer and bot read access to their installed runtime dependencies. The process sandbox runs Node.js and the installed `pappai` CLI. When developing from a source checkout, use `npm ci` in that checkout.
 
 1. Create a process APP from `authorizer.json`. Set `apiId` and the secret `apiHash` in Options. Grant network access and start the APP.
 2. Create a process APP from `bot.json`. Set `authorizerAppId` to the authorizer node ID and store `botToken` in its secret option.
-3. Give the bot APP network access, permission to call `telegram.auth.createBotSession` on that authorizer, and permission to receive its own lifecycle events. Start the bot APP.
+3. Give the bot APP network access, permission to call `telegram.auth.createBotSession` on that authorizer. Start the bot APP.
 
-Example permissions for the bot APP with an authorizer node ID of `telegram-authorizer`.
+Example permissions for the bot APP when the installation uses `/workspace/node_modules` and the authorizer node ID is `telegram-authorizer`. Use your installation path. You can narrow the read grant to the package and its resolved dependency directories.
 
 ```json
 [
+  {"read": "/workspace/node_modules"},
   {"network": true},
-  {"node": "telegram-authorizer", "methods": "telegram.auth.createBotSession"},
-  {"node": ".", "events": ["$.node.init", "$.lifecycle.statusChanged", "$.app.restarted", "$.app.executors.failed"]}
+  {"node": "telegram-authorizer", "methods": "telegram.auth.createBotSession"}
 ]
 ```
 
-Use `telegram.bot.getStatus` to inspect the connection. When Telegram invalidates the saved authorization, a caller with permission can use `telegram.bot.reauthorize`. Restart the APP after changing its options so the process reads the current values.
+Use `telegram.bot.getStatus` to inspect the connection. When Telegram invalidates the saved authorization, a caller with permission can use `telegram.bot.reauthorize`. Restart the APP after changing its options so the process reads the current values. If the process exits unexpectedly while idle, restart the APP to resume receiving Telegram updates. An ordinary call can wake the process. A pipe call requires the process to be running.
 
 The bot session and its update cursor are stored in the executor's private `/tmp/pappai-telegram`. Keep the pappai private temporary root on a persistent volume. After the first connection establishes a baseline, restarting the bot requests updates Telegram still makes available from the saved cursor. The process waits for pappai to accept each recovered event before saving the cursor. Subscribers can see repeats after an interrupted batch and should deduplicate when needed. Telegram controls how much of a gap it can recover.
 
@@ -68,13 +68,26 @@ Pass the file grant to `pappai_call` with the method parameters.
 }
 ```
 
-The path must be readable from the calling APP's current file view. The CLI flag `--permissions` restricts the caller's permissions. File delegation uses the RPC `read` list.
+The source path must be readable and a download destination must be writable from the calling APP's current file view. From a Codex APP, use the built-in `pappai_call` with the same top-level file grants. Open streaming methods from its shell with `pappai cli --pipe NODE METHOD JSON`, or use `pappai_stream_*` from an external MCP client.
 
 ## Search
 
-Create an optional process APP from `store.json` on a Node.js 24 host. Give it permission to receive `telegram.message.created`, `telegram.message.edited` and `telegram.message.deleted` from the chosen bot and chat or topic, and to call `telegram.message.get` for the same scope. Add personal subscriptions for these events. The additional `telegram.message.deletedUnresolved` event carries deletions from Telegram's common message ID sequence. Grant and subscribe to it separately if the store should apply those deletions to its existing records. Use `retentionDays` to change the default 30-day retention for this store, then restart it to apply the updated option.
+Create a process APP from `store.json` on a Node.js 24 host. Give the store APP read access to its installation directory. The manifest subscribes the process to message creation, edits and deletions. The store APP’s event permissions select the bot APPs, chats and topics to index. Grant `telegram.message.get` on the same addresses for full indexing.
 
-Give the store APP read access to its installation directory and permission to receive its own lifecycle events declared in `store.json`. These events let it resume pending reads after a restart.
+Example permissions for indexing all permitted chats from two bot APPs. Use event and method schemas to narrow these grants to a chat or topic when needed.
+
+```json
+[
+  {"read": "/workspace/node_modules/@flinbein/pappai-app-telegram"},
+  {
+    "node": ["TELEGRAM_BOT_APP_ID_A", "TELEGRAM_BOT_APP_ID_B"],
+    "events": ["telegram.message.created", "telegram.message.edited", "telegram.message.deleted"],
+    "methods": "telegram.message.get"
+  }
+]
+```
+
+Grant `telegram.message.deletedUnresolved` separately if the store should process deletions from the source bot’s common message ID sequence. The event has no chat address. Use `retentionDays` to change the default 30-day retention and restart the APP to apply the updated option.
 
 Set the optional `databasePath` to an absolute SQLite file path such as `/workspace/data/team-telegram/history.sqlite`. For a path outside the APP's private `/tmp`, create a dedicated directory and grant the APP `write` on that directory so SQLite can create the database and its journal files. Use a separate database file for each store APP. Restart the APP after changing the option. To move an existing index, stop the APP and copy the database to the new location before starting it with the new option.
 
@@ -86,9 +99,15 @@ Use the source `botAppId` for a search. Add `chatId` or, together with `chatId`,
 
 Use `pappai_help` with `features: ["telegram", "telegram.**"]`, `doc: true` and `schema: true` to read the available methods, events and permissions examples on each APP.
 
+## Connect a Codex agent
+
+Use the Codex runner's [Telegram batching example](https://github.com/flinbein/pappai-runner-codex/blob/master/examples/telegram-batched.json) to route incoming messages to named sessions by chat and topic. Set the bot APP ID in the triggers and give the Codex APP event and method permissions for the selected chats. Use the same session key in the typing example. For a bot serving a private topic, preserve the incoming message ID as the reply target.
+
 ## Test
 
 `npm test` exercises the process protocol, session transfer, PFS transport guard, bot identity and session recovery without contacting Telegram.
+
+To test the installed archive in a Linux pappai sandbox, set `PAPPAI_TEST_CONTROLLER_ROOT` to the controller checkout and `PAPPAI_TEST_TELEGRAM_PACKAGE` to the installed package path under `/workspace`. Run `node --test test/instance-linux.test.mjs` on a host where the controller can start bubblewrap. The test uses a synthetic Telegram connection.
 
 A live smoke check uses a local JSON file with `api_id`, `api_hash`, and `bot_token` for a disposable bot. Run `node scripts/smoke-session.mjs PATH`. Add `--wait-for-update` to wait for an incoming message after reconnecting.
 

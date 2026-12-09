@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { readdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Readable, Writable } from 'node:stream'
+import { Readable } from 'node:stream'
 import test from 'node:test'
 import Long from 'long'
 import { createMediaSendMethods, runMessageStream } from '../src/media-send.mjs'
@@ -146,64 +145,31 @@ test('album uses per-item IDs and returns results in submitted order despite reo
   }
 })
 
-function spawnResponse(bytes, inputStatus = 0) {
-  let result
-  let watcher
-  const actions = []
-  return {
-    get result() { return result }, actions,
-    cancel() { watcher.emit('close', 1) },
-    spawn(command, [response, id, action, code]) {
-      assert.equal(command, 'pappai')
-      assert.equal(response, 'response')
-      assert.equal(id, context.callId)
-      actions.push(action === 'exit' ? [action, code] : [action])
-      const child = new EventEmitter()
-      child.kill = () => { queueMicrotask(() => child.emit('close', null)); return true }
-      if (action === 'stdin') {
-        child.stdout = Readable.from([bytes])
-        child.stdout.once('end', () => child.emit('close', inputStatus))
-      } else if (action === 'term') {
-        watcher = child
-        child.stdout = Readable.from(['{"cols":80,"rows":24}\n'])
-      } else if (action === 'stdout') {
-        child.stdin = new Writable({ write(chunk, _, callback) { result = JSON.parse(chunk); callback() } })
-        child.stdin.once('finish', () => child.emit('close', 0))
-      } else {
-        queueMicrotask(() => child.emit('close', 0))
-      }
-      return child
-    }
-  }
-}
 
 test('message stream consumes complete large UTF-8 JSON and keeps address from the call', async () => {
   const text = '📎'.repeat(4096)
-  const pipe = spawnResponse(Buffer.from(JSON.stringify({ text })))
-  await runMessageStream({ ...context, method: 'telegram.message.sendStream', data: address }, {
+  const input = Readable.from([Buffer.from(JSON.stringify({ text }))])
+  const result = await runMessageStream({
+    ...context, method: 'telegram.message.sendStream', data: address, input,
+    signal: new AbortController().signal, getAppId: () => 'bot-app'
+  }, {
     async send(data, ctx) {
       assert.deepEqual(data, { ...address, text })
       assert.equal(ctx.callerId, context.callerId)
       return sent
     }
-  }, pipe.spawn)
-  assert.deepEqual(pipe.result, sent)
-  assert.deepEqual(pipe.actions, [['stdin'], ['term'], ['stdout'], ['exit', '0']])
+  })
+  assert.deepEqual(result, sent)
 })
 
-test('message stream detects revocation after accepting the complete input', async () => {
-  const pipe = spawnResponse(Buffer.from('{"text":"hello"}'))
-  await runMessageStream({ ...context, method: 'telegram.message.sendStream', data: address }, {
-    async send(_, { signal }) {
-      assert.equal(signal.aborted, false)
-      const aborted = new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
-      pipe.cancel()
-      await aborted
-      return fail('outcome_unknown')
-    }
-  }, pipe.spawn)
-  assert.equal(pipe.result, undefined)
-  assert.deepEqual(pipe.actions, [['stdin'], ['term'], ['exit', '1']])
+test('message stream detects revocation before sending the complete input', async () => {
+  const cancel = new AbortController()
+  cancel.abort()
+  const result = await runMessageStream({
+    ...context, method: 'telegram.message.sendStream', data: address,
+    input: Readable.from(['{"text":"hello"}']), signal: cancel.signal
+  }, { send: () => assert.fail('Unexpected Telegram write') })
+  assert.deepEqual(result, fail('outcome_unknown'))
 })
 
 test('mtcute encodes a binary photo and rich markdown without changing captions or reply routing', async () => {
@@ -267,17 +233,17 @@ test('mtcute encodes a binary photo and rich markdown without changing captions 
   }
 })
 
-test('message stream rejects injected address, rich payload through a text method, and an interrupted input', async () => {
-  for (const [body, code] of [
-    [Buffer.from('{"text":"hello","chatId":"123"}'), 0],
-    [Buffer.from(JSON.stringify({ rich: { format: 'markdown', body: 'hello' } })), 0],
-    [Buffer.from([0xff]), 0],
-    [Buffer.from('{"text":"hello"}'), 1]
+test('message stream rejects injected address, rich payload through a text method, and malformed bytes', async () => {
+  for (const body of [
+    Buffer.from('{"text":"hello","chatId":"123"}'),
+    Buffer.from(JSON.stringify({ rich: { format: 'markdown', body: 'hello' } })),
+    Buffer.from([0xff]),
+    Buffer.from('{"text":')
   ]) {
-    const pipe = spawnResponse(body, code)
-    await runMessageStream({ ...context, method: 'telegram.message.sendStream', data: address }, {
-      send: () => assert.fail('Unexpected Telegram write')
-    }, pipe.spawn)
-    assert.deepEqual(pipe.result, fail('invalid_input'))
+    const result = await runMessageStream({
+      ...context, method: 'telegram.message.sendStream', data: address,
+      input: Readable.from([body]), signal: new AbortController().signal
+    }, { send: () => assert.fail('Unexpected Telegram write') })
+    assert.deepEqual(result, fail('invalid_input'))
   }
 })

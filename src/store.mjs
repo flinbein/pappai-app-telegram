@@ -1,3 +1,4 @@
+import { withProcessRpc } from './process-rpc.mjs'
 import { mkdirSync } from 'node:fs'
 import { dirname, isAbsolute } from 'node:path'
 import { openHistoryStore, parseRetentionDays } from './store-db.mjs'
@@ -11,7 +12,7 @@ try {
   process.umask(0o077)
   mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 })
   store = openHistoryStore(databasePath, { retentionDays })
-  await runStoreProcess({ store, input: process.stdin, output: process.stdout })
+  await withProcessRpc(rpc => runStoreProcess({ store, ...rpc }))
 } catch {
   process.stderr.write('Telegram history storage stopped. Check retentionDays, databasePath and write access to the database directory.\n')
   process.exitCode = 1

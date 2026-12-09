@@ -1,27 +1,69 @@
 {
-  "options": {
-    "agentId": {"type":"text","label":"Agent node ID","required":true},
-    "botId": {"type":"text","label":"Telegram bot APP node ID","required":true},
-    "chatId": {"type":"text","label":"Telegram chat ID","required":true},
-    "topicId": {"type":"text","label":"Telegram forum topic ID"}
-  },
-  "run": {
-    "main": {
-      "settings": {
-        "features": {},
-        "rpc": {
+  "main": {
+    "options": {
+      "agentId": {
+        "type": "text",
+        "label": "Agent node ID",
+        "required": true
+      },
+      "botId": {
+        "type": "text",
+        "label": "Telegram bot APP node ID",
+        "required": true
+      },
+      "chatId": {
+        "type": "text",
+        "label": "Telegram chat ID",
+        "required": true
+      },
+      "topicId": {
+        "type": "text",
+        "label": "Telegram forum topic ID"
+      },
+      "session": {
+        "type": "text",
+        "label": "Codex session name",
+        "required": true
+      }
+    },
+    "settings": {
+      "features": {},
+      "persistent": {
+        "typing": {
           "command": "node",
-          "args": ["typing.mjs"],
+          "args": [
+            "typing.mjs"
+          ],
           "env": {
-            "AGENT_NODE_ID": {"from":"options","select":"/agentId"},
-            "TELEGRAM_BOT_APP_ID": {"from":"options","select":"/botId"},
-            "TELEGRAM_CHAT_ID": {"from":"options","select":"/chatId"},
-            "TELEGRAM_TOPIC_ID": {"from":"options","select":"/topicId"}
+            "AGENT_NODE_ID": {
+              "from": "options",
+              "select": "/agentId"
+            },
+            "TELEGRAM_BOT_APP_ID": {
+              "from": "options",
+              "select": "/botId"
+            },
+            "TELEGRAM_CHAT_ID": {
+              "from": "options",
+              "select": "/chatId"
+            },
+            "TELEGRAM_TOPIC_ID": {
+              "from": "options",
+              "select": "/topicId"
+            },
+            "AGENT_SESSION": {
+              "from": "options",
+              "select": "/session"
+            }
+          },
+          "autorun": true,
+          "subscriptions": {
+            "status": {
+              "events": "agent.session.status.updated"
+            }
           }
         }
-      },
-      "executors": {"mode":"persistent","idleTimeoutMs":null}
+      }
     }
-  },
-  "subscriptions": [{"events":"agent.status.updated"}]
+  }
 }

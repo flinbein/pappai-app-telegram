@@ -1,11 +1,9 @@
-import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { get as httpGet } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
-import { createInterface } from 'node:readline'
 import { Readable, Transform } from 'node:stream'
 import { finished, pipeline } from 'node:stream/promises'
 import { Message, PeersIndex, inputTextToTl } from '@mtcute/node'
@@ -429,74 +427,25 @@ const streamOperations = {
   'telegram.message.editRichStream': { method: 'editRich', rich: true }
 }
 
-function runResponse(spawnChild, callId, args, stdio, signal) {
-  const child = spawnChild('pappai', ['response', callId, ...args], { stdio, signal })
-  const complete = new Promise((resolve, reject) => {
-    child.once('error', reject)
-    child.once('close', code => code === 0 ? resolve() : reject(Error('pappai response failed')))
-  })
-  // The process may exit before its caller finishes reading the byte stream.
-  complete.catch(() => {})
-  return { child, complete }
-}
-
-function watchCall(spawnChild, callId, controller) {
-  const { child, complete } = runResponse(spawnChild, callId, ['term', '--watch'], ['ignore', 'pipe', 'ignore'])
-  const lines = createInterface({ input: child.stdout })
-  const ready = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('Stream call check timed out')), 10_000)
-    const complete = (callback, value) => { clearTimeout(timer); callback(value) }
-    lines.once('line', line => complete(resolve, line))
-    lines.once('close', () => complete(reject, Error('Stream call closed')))
-  })
-  const ended = () => controller.abort()
-  void complete.then(ended, ended)
-  return { ready, close: () => { lines.close(); child.kill() } }
-}
-
-export async function runMessageStream({ method, data, ...context }, methods, spawnChild = spawn) {
+export async function runMessageStream({ method, data, input, getAppId, ...context }, methods) {
   const operation = Object.hasOwn(streamOperations, method) ? streamOperations[method] : undefined
-  if (!operation || typeof context.callId !== 'string' || !context.callId || context.callId.startsWith('-')) return
-  const callId = context.callId
-  const active = new AbortController()
-  const signal = context.signal ? AbortSignal.any([context.signal, active.signal]) : active.signal
-  let watcher
-  let result
+  if (!operation) return fail('invalid_input')
+  if (typeof methods?.[operation.method] !== 'function') return fail('not_ready')
+  let body
   try {
-    if (typeof methods?.[operation.method] !== 'function') {
-      return await runResponse(spawnChild, callId, ['return', JSON.stringify(fail('not_ready'))],
-        'ignore', AbortSignal.timeout(10_000)).complete
-    }
-    const input = runResponse(spawnChild, callId, ['stdin'], ['ignore', 'pipe', 'ignore'], deadline(context, 30_000))
-    let body
-    try {
-      const [bytes] = await Promise.all([readBounded(input.child.stdout, messageStreamLimit), input.complete])
-      body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-      const bodyKeys = operation.rich ? ['rich', 'buttons'] : ['text', 'entities', 'buttons']
-      if (!only(body, bodyKeys) || !has(body, operation.rich ? 'rich' : 'text')) throw Error('Invalid stream body')
-    } catch {
-      input.child.kill()
-      result = fail('invalid_input')
-    }
-    if (!result) {
-      watcher = watchCall(spawnChild, callId, active)
-      await watcher.ready
-      signal.throwIfAborted()
-      try {
-        result = await methods[operation.method]({ ...data, ...body }, { ...context, signal, streamMode: 'pipe' })
-      } catch {
-        result = fail('outcome_unknown')
-      }
-    }
-    signal.throwIfAborted()
-    const output = runResponse(spawnChild, callId, ['stdout'], ['pipe', 'ignore', 'ignore'], deadline({ signal }, 10_000))
-    output.child.stdin.on('error', () => {})
-    output.child.stdin.end(JSON.stringify(result) + '\n')
-    await output.complete
-    await runResponse(spawnChild, callId, ['exit', result.ok ? '0' : '1'], 'ignore', AbortSignal.timeout(10_000)).complete
+    const bytes = await readBounded(input, messageStreamLimit)
+    body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    const bodyKeys = operation.rich ? ['rich', 'buttons'] : ['text', 'entities', 'buttons']
+    if (!only(body, bodyKeys) || !has(body, operation.rich ? 'rich' : 'text')) return fail('invalid_input')
   } catch {
-    await runResponse(spawnChild, callId, ['exit', '1'], 'ignore', AbortSignal.timeout(10_000)).complete.catch(() => {})
-  } finally {
-    watcher?.close()
+    return fail('invalid_input')
+  }
+  try {
+    context.signal.throwIfAborted()
+    const appId = operation.method === 'send' || operation.method === 'sendRich' ? await getAppId() : undefined
+    context.signal.throwIfAborted()
+    return await methods[operation.method]({ ...data, ...body }, { ...context, appId, streamMode: 'pipe' })
+  } catch {
+    return fail('outcome_unknown')
   }
 }

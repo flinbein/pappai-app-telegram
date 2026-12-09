@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
-import { PassThrough, Writable } from 'node:stream'
-import { EventEmitter } from 'node:events'
+import { Writable } from 'node:stream'
 import test from 'node:test'
 import { MemoryStorage, TelegramClient } from '@mtcute/node'
-import { createMediaMethods, describeAttachments, runDownloadStream } from '../src/media-download.mjs'
+import { createMediaMethods, describeAttachments } from '../src/media-download.mjs'
 import { createMessageMethods } from '../src/messages.mjs'
 
 const address = { chatId: '-1000000000642', messageId: 501, topicId: 42 }
@@ -240,70 +239,4 @@ test('rich message attachments require an explicit selector and hide Telegram re
   assert.deepEqual(await methods.stream(address, captures), { ok: false, code: 'attachment_required' })
   assert.deepEqual(await methods.stream({ ...address, attachmentId: attachments[1].attachmentId }, captures), { ok: true })
   assert.deepEqual(captures.value(), bytes)
-})
-
-test('stream bridge completes only after closing the binary writer', async () => {
-  const calls = []
-  let forwarded
-  const methods = { async stream(data, { output, signal }) {
-    assert.deepEqual(data, address)
-    assert.equal(signal.aborted, false)
-    output.write(bytes)
-    return { ok: true }
-  } }
-  await runDownloadStream('call-1', address, methods, (file, args) => {
-    assert.equal(file, 'pappai')
-    calls.push(args)
-    const child = new EventEmitter()
-    if (args[2] === 'stdout') {
-      child.stdin = new PassThrough()
-      child.stdin.once('data', chunk => { forwarded = chunk })
-      child.stdin.once('finish', () => child.emit('close', 0))
-    } else if (args[2] === 'term') {
-      child.kill = () => child.emit('close', 0)
-    } else {
-      assert.deepEqual(forwarded, bytes)
-      setImmediate(() => child.emit('close', 0))
-    }
-    return child
-  })
-  assert.deepEqual(calls, [
-    ['response', 'call-1', 'stdout'], ['response', 'call-1', 'term', '--watch'], ['response', 'call-1', 'exit', '0']
-  ])
-})
-
-test('stream cancellation interrupts a Telegram request that has not emitted bytes', async () => {
-  const started = Promise.withResolvers()
-  let downloadSignal
-  const methods = createMediaMethods({
-    async downloadChunk({ abortSignal }) {
-      downloadSignal = abortSignal
-      started.resolve()
-      return new Promise((resolve, reject) => {
-        abortSignal.addEventListener('abort', () => reject(abortSignal.reason), { once: true })
-      })
-    }
-  }, async () => message())
-  let watcher
-  let exitCode
-  const completed = runDownloadStream('call-1', address, methods, (_, args) => {
-    const child = new EventEmitter()
-    if (args[2] === 'stdout') {
-      child.stdin = new PassThrough()
-      child.stdin.once('finish', () => child.emit('close', 0))
-    } else if (args[2] === 'term') {
-      watcher = child
-      child.kill = () => child.emit('close', 0)
-    } else {
-      exitCode = args[3]
-      setImmediate(() => child.emit('close', 0))
-    }
-    return child
-  })
-  await started.promise
-  assert.ok(watcher)
-  watcher.emit('close', 0)
-  await completed
-  assert.equal(downloadSignal.aborted, true)
-  assert.equal(exitCode, '1')
 })

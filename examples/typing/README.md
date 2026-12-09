@@ -1,13 +1,13 @@
 # Show an agent typing in Telegram
 
-Create a process APP and select the `main` configuration from `examples/typing/manifest.json` in the installed Telegram package. Set `agentId` to the source agent's node ID and `botId` to the Telegram bot APP's node ID. Set `chatId` to the Telegram dialog ID as a decimal string. For a forum destination, set `topicId` to the topic's integer ID. Use `1` for the General topic.
+Create a process APP and select the `main` configuration from `examples/typing/manifest.json` in the installed Telegram package. Set `agentId` to the source agent's node ID, set `session` to that agent's named session, and set `botId` to the Telegram bot APP's node ID. Set `chatId` to the Telegram dialog ID as a decimal string. For a forum destination, set `topicId` to the topic's integer ID. Use `1` for the General topic.
 
-Give the typing APP read access to its installation directory, permission to receive `agent.status.updated` from that agent, and permission to call `telegram.chat.setAction` on the bot with the configured destination. Use the actual node IDs, dialog ID, topic ID, and package path in these rules.
+Give the typing APP read access to its installation directory, permission to receive `agent.session.status.updated` from that agent, and permission to call `telegram.chat.setAction` on the bot with the configured destination. Use the actual node IDs, session name, dialog ID, topic ID, and package path in these rules.
 
 ```json
 [
-  {"read":"/workspace/node_modules/@flinbein/pappai-app-telegram/examples/typing"},
-  {"node":"agent-node-id","events":"agent.status.updated"},
+  {"read":"/workspace/node_modules/@flinbein/pappai-app-telegram"},
+  {"node":"agent-node-id","events":{"agent.session.status.updated":{"type":"object","required":["session"],"properties":{"session":{"const":"chat:-1000000000642:topic:42"}}}}},
   {"node":"telegram-bot-node-id","methods":{
     "telegram.chat.setAction":{
       "type":"object",

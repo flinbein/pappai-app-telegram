@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -10,21 +13,41 @@ import { fileURLToPath } from 'node:url'
 import { openHistoryStore } from '../src/store-db.mjs'
 import { runStoreProcess } from '../src/store-process.mjs'
 
-test('the store entrypoint creates the database at the configured path', () => {
+test('the store entrypoint serves searches on the process socket and uses the configured database', { timeout: 5000 }, async () => {
   const directory = mkdtempSync(join(tmpdir(), 'pappai-telegram-db-'))
+  const databasePath = join(directory, 'index', 'messages.sqlite')
+  const socketPath = process.platform === 'win32' ? '\\\\.\\pipe\\pappai-' + randomUUID() : join(directory, 'rpc')
+  const server = createServer()
   try {
-    const databasePath = join(directory, 'index', 'messages.sqlite')
-    const worker = spawnSync(process.execPath, [fileURLToPath(new URL('../src/store.mjs', import.meta.url))], {
-      env: { ...process.env, TELEGRAM_STORE_DATABASE_PATH: databasePath },
-      input: JSON.stringify({ id: 'search', method: 'telegram.history.search', data: { botAppId: 'bot' } }) + '\n',
-      encoding: 'utf8',
-      timeout: 5000
+    server.listen(socketPath)
+    await once(server, 'listening')
+    const connected = once(server, 'connection')
+    const worker = spawn(process.execPath, [fileURLToPath(new URL('../src/store.mjs', import.meta.url))], {
+      env: { ...process.env, TELEGRAM_STORE_DATABASE_PATH: databasePath, PAPPAI_PROCESS_SOCKET: socketPath },
+      stdio: ['ignore', 'pipe', 'pipe']
     })
-    assert.equal(worker.error, undefined)
-    assert.equal(worker.status, 0, worker.stderr)
-    assert.deepEqual(JSON.parse(worker.stdout), { id: 'search', result: { ok: true, messages: [] } })
-    assert.ok(statSync(databasePath).size > 0)
+    let stdout = ''
+    let stderr = ''
+    worker.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
+    worker.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
+    const closed = once(worker, 'close')
+    try {
+      const [socket] = await Promise.race([connected, closed.then(() => assert.fail(stderr))])
+      const lines = createInterface({ input: socket })
+      const response = once(lines, 'line')
+      socket.write(JSON.stringify({ id: 'search', method: 'telegram.history.search', data: { botAppId: 'bot' } }) + '\n')
+      const [line] = await response
+      assert.deepEqual(JSON.parse(line), { id: 'search', result: { ok: true, messages: [] } })
+      socket.end()
+      const [status] = await closed
+      assert.equal(status, 0, stderr)
+      assert.equal(stdout, '')
+      assert.ok(statSync(databasePath).size > 0)
+    } finally {
+      if (worker.exitCode === null) worker.kill()
+    }
   } finally {
+    server.close()
     rmSync(directory, { recursive: true, force: true })
   }
 })

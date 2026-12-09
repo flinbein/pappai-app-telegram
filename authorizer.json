@@ -1,71 +1,72 @@
 {
-  "options": {
-    "apiId": {
-      "type": "text",
-      "label": "Telegram API ID",
-      "required": true
+  "main": {
+    "options": {
+      "apiId": {
+        "type": "text",
+        "label": "Telegram API ID",
+        "required": true
+      },
+      "apiHash": {
+        "type": "text",
+        "label": "Telegram API hash",
+        "required": true,
+        "secret": true
+      }
     },
-    "apiHash": {
-      "type": "text",
-      "label": "Telegram API hash",
-      "required": true,
-      "secret": true
-    }
-  },
-  "run": {
-    "main": {
-      "settings": {
-        "features": {
-          "telegram": {
-            "type": "document",
-            "version": "1",
-            "description": "Telegram MTProto authorization.",
-            "doc": "Use pappai_help with features [\"telegram\",\"telegram.**\"] and doc: true to browse the authorization contract."
-          },
-          "telegram.auth": {
-            "type": "document",
-            "version": "1",
-            "description": "Private Telegram bot session issuance.",
-            "doc": "Configure apiId and the secret apiHash on the authorizer APP. Limit telegram.auth.createBotSession to the intended bot APPs. The bot uses its own secret botToken and consumes the authorizer pipe internally. Treat both the token and the returned MTProto session as credentials."
-          },
-          "telegram.auth.createBotSession": {
-            "type": "method",
-            "version": "1",
-            "description": "Authorize a Telegram bot and return its MTProto session.",
-            "doc": "Open in pipe mode with empty input {}. Write only the Telegram bot token as UTF-8 bytes to stdin, then close stdin. On exit code 0, stdout contains one JSON MTProto session packet. Use this method from the bot APP’s bootstrap and keep the token and stdout private. Keep apiHash in the authorizer’s secret options. Do not copy the token or session into tool arguments, chat, logs or examples.",
-            "schema": {
-              "input": {
-                "type": "object",
-                "additionalProperties": false
-              }
-            },
-            "pipe": true,
-            "command": {
-              "command": "node",
-              "args": [
-                "src/authorize.mjs"
-              ],
-              "env": {
-                "TELEGRAM_API_ID": {
-                  "from": "options",
-                  "select": "/apiId"
-                },
-                "TELEGRAM_API_HASH": {
-                  "from": "options",
-                  "select": "/apiHash"
-                },
-                "PAPPAI_CALLER": {
-                  "from": "parameters",
-                  "select": "/caller"
-                }
-              }
+    "settings": {
+      "features": {
+        "telegram": {
+          "type": "document",
+          "version": "1",
+          "description": "Telegram MTProto authorization.",
+          "doc": "Use pappai_help with features [\"telegram\",\"telegram.**\"] and doc: true to browse the authorization contract."
+        },
+        "telegram.auth": {
+          "type": "document",
+          "version": "1",
+          "description": "Private Telegram bot session issuance.",
+          "doc": "Configure apiId and the secret apiHash on the authorizer APP. Limit telegram.auth.createBotSession to the intended bot APPs. The bot uses its own secret botToken and consumes the authorizer pipe internally. Treat both the token and the returned MTProto session as credentials."
+        },
+        "telegram.auth.createBotSession": {
+          "type": "method",
+          "version": "1",
+          "description": "Authorize a Telegram bot and return its MTProto session.",
+          "doc": "Open in pipe mode with empty input {}. Write only the Telegram bot token as UTF-8 bytes to stdin, then close stdin. On exit code 0, stdout contains one JSON MTProto session packet. Use this method from the bot APP’s bootstrap and keep the token and stdout private. Keep apiHash in the authorizer’s secret options. Do not copy the token or session into tool arguments, chat, logs or examples.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false
             }
-          }
+          },
+          "pipe": true
         }
       },
-      "executors": {
-        "mode": "oneShot"
-      }
+      "triggers": [
+        {
+          "method": "telegram.auth.createBotSession",
+          "run": {
+            "command": "node",
+            "args": [
+              "src/authorize.mjs"
+            ],
+            "env": {
+              "TELEGRAM_API_ID": {
+                "from": "options",
+                "select": "/apiId"
+              },
+              "TELEGRAM_API_HASH": {
+                "from": "options",
+                "select": "/apiHash"
+              },
+              "PAPPAI_CALLER": {
+                "from": "parameters",
+                "select": "/caller"
+              }
+            }
+          },
+          "response": "stdio"
+        }
+      ]
     }
   }
 }

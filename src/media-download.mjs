@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { addAbortListener } from 'node:events'
 import { mkdtemp, open, rm } from 'node:fs/promises'
@@ -206,40 +205,5 @@ export function createMediaMethods(client, findMessage) {
         return { ok: true }
       } catch (error) { return mediaFailure(error, signal) }
     }
-  }
-}
-
-function childExit(child, onError = () => {}) {
-  return new Promise(resolve => {
-    child.once('error', () => { onError(); resolve(1) })
-    child.once('close', code => resolve(code ?? 1))
-  })
-}
-
-export async function runDownloadStream(callId, data, methods, spawnChild = spawn) {
-  const options = { stdio: ['ignore', 'ignore', 'ignore'] }
-  const cancel = new AbortController()
-  let code = 1
-  let child
-  let watcher
-  try {
-    child = spawnChild('pappai', ['response', callId, 'stdout'], { ...options, stdio: ['pipe', 'ignore', 'ignore'] })
-    const abort = () => cancel.abort()
-    const closed = childExit(child, abort)
-    child.once('close', () => { if (!child.stdin.writableFinished) abort() })
-    child.stdin.once('error', abort)
-    child.stdin.once('close', () => { if (!child.stdin.writableFinished) abort() })
-    // The writer CLI waits for stdin and cannot detect a closed call until its next write.
-    watcher = spawnChild('pappai', ['response', callId, 'term', '--watch'], options)
-    watcher.once('close', abort)
-    watcher.once('error', abort)
-    const result = await methods?.stream(data, { output: child.stdin, signal: cancel.signal })
-    child.stdin.end()
-    const writerCode = await closed
-    if (result?.ok && writerCode === 0 && !cancel.signal.aborted) code = 0
-  } finally {
-    if (child?.stdin && !child.stdin.writableEnded) child.stdin.destroy()
-    try { await childExit(spawnChild('pappai', ['response', callId, 'exit', String(code)], options)) }
-    finally { watcher?.kill() }
   }
 }

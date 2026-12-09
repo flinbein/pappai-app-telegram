@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
-import { runDownloadStream } from './media-download.mjs'
-import { runMessageStream } from './media-send.mjs'
+import { startBotStreamServer } from './bot-streams.mjs'
 import { authorizationTimeoutMs, packetLimit, parseSession, parseToken, readBounded } from './bootstrap.mjs'
 
 export async function requestSession({ authorizerId, token, env = process.env }, spawnChild = spawn) {
@@ -40,12 +39,10 @@ const methods = new Map([
   ['telegram.topic.get', 'getTopic'],
   ['telegram.chat.setAction', 'setChatAction']
 ])
-const streamMethods = new Set(['sendStream', 'editStream', 'sendRichStream', 'editRichStream']
-  .map(name => prefix + name))
 const sends = new Set(['send', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward'])
 const notReady = { ok: false, code: 'not_ready' }
 
-export async function runBotProcess({ input, output, createConnection, spawnChild = spawn }) {
+export async function runBotProcess({ input, output, createConnection, streamSocket }) {
   let alive = true
   const send = record => {
     if (alive) output.write(JSON.stringify(record) + '\n')
@@ -96,25 +93,10 @@ export async function runBotProcess({ input, output, createConnection, spawnChil
       complete?.(record)
       return
     }
-    const { id, method, data, from: callerId, streamMode } = record
+    const { id, method, data, from: callerId } = record
     const action = methods.get(method)
     const active = connection.messages
     const context = { callId: id, callerId, request, signal: shutdownSignal.signal }
-    if (streamMode === 'pipe') {
-      try {
-        if (method === 'telegram.media.stream') {
-          await runDownloadStream(id, data, active?.media, spawnChild)
-        } else if (streamMethods.has(method)) {
-          if (active && (method === prefix + 'sendStream' || method === prefix + 'sendRichStream')) {
-            context.appId = await ownId()
-          }
-          await runMessageStream({ ...context, method, data }, active, spawnChild)
-        }
-      } catch {
-        // The channel may have closed before the process was able to report a result.
-      }
-      return
-    }
     try {
       let result
       if (method === 'telegram.bot.getStatus') result = connection.status()
@@ -140,15 +122,26 @@ export async function runBotProcess({ input, output, createConnection, spawnChil
   const shutdown = () => lines.close()
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)
-  void connection.start()
+  input.once('close', shutdown)
+  lines.on('error', shutdown)
+  const closed = new Promise(resolve => lines.once('close', resolve))
+  let streamServer
   try {
-    await new Promise(resolve => lines.once('close', resolve))
+    if (streamSocket) streamServer = await startBotStreamServer({
+      socketPath: streamSocket, getMessages: () => connection.messages, getAppId: ownId
+    })
+    void connection.start()
+    await closed
   } finally {
     alive = false
     shutdownSignal.abort()
     for (const complete of pending.values()) complete({})
     pending.clear()
     clearInterval(interval)
+    lines.close()
+    input.off('close', shutdown)
+    streamServer?.close()
+    streamServer?.closeAllConnections()
     process.off('SIGTERM', shutdown)
     process.off('SIGINT', shutdown)
     await connection.stop()

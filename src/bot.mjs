@@ -1,3 +1,6 @@
+import { mkdir } from 'node:fs/promises'
+import { botStreamSocket } from './bot-streams.mjs'
+import { withProcessRpc } from './process-rpc.mjs'
 import { createSessionStore } from './bootstrap.mjs'
 import { createBotConnection } from './bot-session.mjs'
 import { requestSession, runBotProcess } from './pappai.mjs'
@@ -9,9 +12,10 @@ const token = process.env.TELEGRAM_BOT_TOKEN
 const privateDirectory = '/tmp/pappai-telegram'
 
 try {
-  await runBotProcess({
-    input: process.stdin,
-    output: process.stdout,
+  await mkdir(privateDirectory, { recursive: true, mode: 0o700 })
+  await withProcessRpc(rpc => runBotProcess({
+    ...rpc,
+    streamSocket: botStreamSocket,
     createConnection(onStatus, publish) {
       const publishMessage = createMessagePublisher(publish)
       return createBotConnection({
@@ -21,7 +25,7 @@ try {
         onStatus
       })
     }
-  })
+  }))
 } catch {
   process.stderr.write('Telegram bot process stopped with an error.\n')
   process.exitCode = 1
