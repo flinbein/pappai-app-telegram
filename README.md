@@ -56,6 +56,18 @@ Subscribe to `telegram.bot.membershipChanged` to observe changes to this bot’s
 
 Statuses are `left`, `member`, `administrator`, `owner`, `restricted` and `banned`. The event is emitted when Telegram reports a change and the adapter can confirm the group type. Each emitted event represents a transition between two statuses.
 
+## Join requests
+
+Subscribe to `telegram.joinRequest.received` on the bot APP. The bot needs administrator rights to invite users in Telegram. The event includes `chatId`, `chatType`, `userId` and `requestedAt`. Scope the event permit by `chatId` and optionally by `userId`. This is a chat-wide event.
+
+An event with `requestId` and `expiresAt` carries a live [Telegram Guard Bot query](https://core.telegram.org/bots/webapps#launching-mini-apps-on-chat-join-requests). Give a low-latency subscriber a separate `telegram.joinRequest.answer` method permit on the same APP. Scope the method permit with the same chat and applicant fields. Submit before `expiresAt`, which is within ten seconds of the Telegram request. Copy all three IDs from the event.
+
+```json
+{"node":"TELEGRAM_BOT_APP_ID","method":"telegram.joinRequest.answer","data":{"chatId":"-1001234567890","userId":"42","requestId":"37ef7528-1a13-433e-9f35-0abf161684ce","action":"approve"}}
+```
+
+Use `approve` or `decline`. The ID is valid for one answer attempt, and a newer request from the same user in the same chat or a replaced bot connection invalidates it. If the result is uncertain, check the request state in Telegram. Decide again using the new event if the same user reapplies. An event without `requestId` is a notification, and a Telegram administrator can review the application if it is still pending.
+
 ## Chat
 
 - `telegram.chat.get` reads the current chat title or the display name of a private-chat peer. `telegram.topic.get` reads the current title of a known topic using `chatId` and `topicId`.

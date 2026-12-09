@@ -76,6 +76,76 @@
             }
           }
         },
+        "telegram.joinRequest": {
+          "type": "document",
+          "version": "1",
+          "description": "Observe requests to join a group and answer Guard Bot queries.",
+          "doc": "Subscribe to telegram.joinRequest.received on the bot APP. In Telegram the bot needs administrator rights to invite users to receive ordinary join requests. Telegram sends an actionable query when the bot is configured as the group's Guard Bot. Use the bot APP ID as the subscription source and method target. Grant telegram.joinRequest.answer separately from the event. Scope both grants by chatId and optionally by userId. These are chat-wide capabilities. A request without requestId can be reviewed by a Telegram administrator if still pending. For a request with requestId, a low-latency subscriber can call telegram.joinRequest.answer before expiresAt. The event describes when the user applied, including during catch-up."
+        },
+        "telegram.joinRequest.received": {
+          "type": "event",
+          "version": "1",
+          "description": "A user requested to join a basic group or supergroup.",
+          "doc": "data.chatId and data.userId identify the group and applicant as decimal strings. requestedAt is the time of the request in Telegram. requestId and expiresAt appear together when the bot can answer the specific Telegram query. Copy chatId, userId and requestId from this event to the answer method on the same APP. An ordinary or expired request can arrive without either field. The event does not confirm that a request is still pending.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "properties": {
+                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
+                "chatType": { "enum": ["group", "supergroup"] },
+                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
+                "requestedAt": { "type": "string", "format": "date-time" },
+                "requestId": { "type": "string", "format": "uuid" },
+                "expiresAt": { "type": "string", "format": "date-time" }
+              },
+              "required": ["chatId", "chatType", "userId", "requestedAt"],
+              "dependencies": {
+                "requestId": ["expiresAt"],
+                "expiresAt": ["requestId"]
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "telegram.joinRequest.answer": {
+          "type": "method",
+          "version": "1",
+          "description": "Approve or decline one live Guard Bot join request query.",
+          "doc": "Call this method on the bot APP that emitted telegram.joinRequest.received. Copy chatId, userId and requestId from its data and add action (approve or decline). Example: {\"chatId\":\"-1001234567890\",\"userId\":\"42\",\"requestId\":\"37ef7528-1a13-433e-9f35-0abf161684ce\",\"action\":\"approve\"}. Submit before expiresAt. An ID is usable for one attempt and expires within ten seconds of the Telegram request, when a newer request from the same user in the same chat is received, or when the bot connection is replaced. The bot keeps requests for up to 4096 recent chat and applicant pairs. request_unavailable covers unknown, expired and already used IDs or mismatched addresses. If the result is uncertain, check the request state in Telegram. Use a fresh event and decide again if the user submits a new request.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
+                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
+                "requestId": { "type": "string", "format": "uuid" },
+                "action": { "enum": ["approve", "decline"] }
+              },
+              "required": ["chatId", "userId", "requestId", "action"],
+              "additionalProperties": false
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": { "ok": { "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "const": false },
+                    "code": { "type": "string" },
+                    "retryAfterSeconds": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+                  },
+                  "required": ["ok", "code"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
         "telegram.events": {
           "type": "document",
           "version": "1",
@@ -6760,6 +6830,7 @@
           "methods": [
             "telegram.poll.send",
             "telegram.poll.close",
+            "telegram.joinRequest.answer",
             "telegram.bot.getStatus",
             "telegram.bot.reauthorize",
             "telegram.message.pin",

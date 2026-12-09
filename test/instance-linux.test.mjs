@@ -111,6 +111,7 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
       "        id: '12', question: data.question, options: data.options.map((text, i) => ({ id: 'opt' + i, text })),",
       "        closed: false, anonymous: true } } },",
       "    async closePoll(data) { await publish('telegram.poll.updated', { ...data, pollId: '12', closed: true }, true); return { ok: true } },",
+      "    answerJoinRequest() { return { ok: true } },",
       "    async sendMedia(data, context) { try {",
       "      const { handle } = await context.request('files.open', { callId: context.callId, path: data.media.source.path, mode: 'read' });",
       "      const content = await new Promise((resolve, reject) => {",
@@ -171,6 +172,9 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
       properties: { chatId: { const: '123' }, topicId: { const: 42 } } }
     const readPolls = 'readPolls'
     const membership = 'telegram.bot.membershipChanged'
+    const joinRequest = 'telegram.joinRequest.received'
+    const answerJoinRequest = 'telegram.joinRequest.answer'
+    const groupScope = { type: 'object', required: ['chatId'], properties: { chatId: { const: '-1001234567890' } } }
     const subscriber = await app('Poll subscriber', { manifest: { main: { settings: {
       cwd: packageRoot,
       features: { [readPolls]: { type: 'method', version: '1', description: 'Read observed poll events' } },
@@ -182,10 +186,10 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
         "  if (record.event) events.push(record.data)",
         "  if (record.method === 'readPolls') socket.write(JSON.stringify({ id: record.id, result: events }) + '\\n')",
         "})"
-      ].join('\n')], methods: [readPolls], subscriptions: { telegram: { events: ['telegram.poll.updated', membership] } } } }
+      ].join('\n')], methods: [readPolls], subscriptions: { telegram: { events: ['telegram.poll.updated', membership, joinRequest] } } } }
     } } } }, [readPackage, { node: fake, discover: true, events: { 'telegram.poll.updated': scoped,
-        [membership]: { type: 'object', required: ['chatId'], properties: { chatId: { const: '-1001234567890' } } } },
-      methods: { 'telegram.poll.send': scoped, 'telegram.poll.close': scoped }
+        [membership]: groupScope, [joinRequest]: groupScope },
+      methods: { 'telegram.poll.send': scoped, 'telegram.poll.close': scoped, [answerJoinRequest]: groupScope }
     }])
     const helpParams = { node: fake, features: ['telegram', 'telegram.**'], doc: true, schema: true }
     const help = service.controller.help(subscriber, helpParams)
@@ -195,7 +199,7 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     assert.equal(help['telegram.media.stream'].pipe, true)
 
     const reader = service.store.create('~', 'user', { name: 'Telegram agent fixture', email: 'telegram-agent@example.test',
-      permissions: [{ node: fake, discover: true, methods: 'telegram.bot.getStatus' }] }).id
+      permissions: [{ node: fake, discover: true, methods: 'telegram.bot.getStatus', events: { [joinRequest]: groupScope } }] }).id
     service.store.setStatus(reader, 'working')
     const require = createRequire(join(controllerRoot, 'package.json'))
     const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
@@ -236,6 +240,18 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     service.controller.publish(fake, { event: membership, data: change })
     const membershipEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 3)
     assert.deepEqual(membershipEvents, [...pollEvents, change])
+    const request = { chatId: change.chatId, chatType: change.chatType, userId: '42', requestedAt: sentAt,
+      requestId: '37ef7528-1a13-433e-9f35-0abf161684ce', expiresAt: new Date(Date.parse(sentAt) + 10_000).toISOString() }
+    service.controller.publish(fake, { event: joinRequest, data: { ...request, chatId: '-1001234567891' } })
+    const { expiresAt, ...incomplete } = request
+    assert.throws(() => service.controller.publish(fake, { event: joinRequest, data: incomplete }), /schema/i)
+    service.controller.publish(fake, { event: joinRequest, data: request })
+    const joinEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 4)
+    assert.deepEqual(joinEvents, [...membershipEvents, request])
+    const answer = { chatId: request.chatId, userId: request.userId, requestId: request.requestId, action: 'approve' }
+    await assert.rejects(call(fake, answerJoinRequest, answer, {}, reader), /permission/i)
+    await assert.rejects(call(fake, answerJoinRequest, { ...answer, chatId: '-1001234567891' }, {}, subscriber), /permission/i)
+    assert.deepEqual(await call(fake, answerJoinRequest, answer, {}, subscriber), { ok: true })
     const store = await app('History', { file: manifestFile('store.json') }, [readPackage, {
       node: fake, events: { 'telegram.message.created': scoped }, methods: { 'telegram.message.get': scoped }
     }])

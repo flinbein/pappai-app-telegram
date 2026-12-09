@@ -255,3 +255,54 @@ test('mtcute recovers a bot membership update through the acknowledged event pat
     await client.destroy()
   }
 })
+
+test('a late difference leaves a failed join request publication replayable', { timeout: 10_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'telegram-join-updates-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const { startRecoveringUpdates } = await import('../src/update-recovery.mjs')
+  const { createJoinRequestMethods } = await import('../src/join-requests.mjs')
+  const client = testClient()
+  const seen = []
+  const failed = Promise.withResolvers()
+  const requestedAt = nextState.date * 1000
+  const joins = createJoinRequestMethods(client, async (event, data, acknowledge) => {
+    const saved = JSON.parse(await readFile(join(directory, 'updates-42.json'), 'utf8'))
+    seen.push({ event, data, acknowledge, qtsBeforePublish: saved.state[1] })
+    throw new Error('Controller disconnected')
+  }, () => requestedAt + 11_000)
+  let differences = 0
+  client._client.call = async request => {
+    if (request._ === 'updates.getState') return initialState
+    assert.equal(request._, 'updates.getDifference')
+    if (++differences === 1) return { _: 'updates.differenceEmpty', date: initialState.date, seq: initialState.seq }
+    // Let the SDK finish draining its unordered queue while the difference is in flight.
+    await new Promise(resolve => setImmediate(resolve))
+    return {
+      _: 'updates.difference', newMessages: [], newEncryptedMessages: [], users: [], chats: [],
+      otherUpdates: [{
+        _: 'updateBotChatInviteRequester', peer: { _: 'peerChat', chatId: 51 },
+        date: nextState.date, userId: 99, qts: 2, queryId: Long.fromInt(7),
+        about: 'Private information', invite: { _: 'chatInvitePublicJoinRequests' }
+      }],
+      state: { ...nextState, qts: 2 }
+    }
+  }
+  try {
+    const finished = catchUpFinished(client)
+    await startRecoveringUpdates(client, { directory, botId, onFailure: failed.resolve, async handleUpdate(update) {
+      if (update.name === 'bot_chat_join_request') await joins.handleUpdate(update.data)
+    } })
+    await finished
+    // This update references a user absent from the peer cache, so mtcute requests a global difference.
+    client._client.updates.handleUpdate({ _: 'updateShort', date: initialState.date, update: {
+      _: 'updateBotWidgetCopyQuery', queryId: Long.ONE, userId: 301, data: new Uint8Array(), widgetId: Long.ONE
+    } })
+    await failed.promise
+    assert.deepEqual(seen, [{ event: 'telegram.joinRequest.received', acknowledge: true, qtsBeforePublish: 1,
+      data: { chatId: '-51', chatType: 'group', userId: '99', requestedAt: new Date(requestedAt).toISOString() } }])
+    const saved = JSON.parse(await readFile(join(directory, 'updates-42.json'), 'utf8'))
+    assert.equal(saved.state[1], 1)
+  } finally {
+    await client.destroy()
+  }
+})

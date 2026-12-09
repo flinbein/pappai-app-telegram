@@ -9,6 +9,7 @@ import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
 import { createBotMembershipHandler } from './bot-membership.mjs'
+import { createJoinRequestMethods } from './join-requests.mjs'
 import { createPollAddressStore, createPollMethods } from './polls.mjs'
 import { startRecoveringUpdates } from './update-recovery.mjs'
 
@@ -106,9 +107,12 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const addresses = pollAddresses ?? await createPollAddressStore(updateDirectory, packet.botId)
     const polls = createPollMethods(client, { ...messages, addresses, emit: publish, publish: publishMessage })
     const membership = createBotMembershipHandler(String(bot.id), publish)
-    const handleUpdate = update => update.name === 'chat_member'
-      ? membership(update.data)
-      : messages.handleUpdate(update)
+    const joinRequests = createJoinRequestMethods(client, publish)
+    const handleUpdate = update => {
+      if (update.name === 'chat_member') return membership(update.data)
+      if (update.name === 'bot_chat_join_request') return joinRequests.handleUpdate(update.data)
+      return messages.handleUpdate(update)
+    }
     const rawUpdateHandlers = new Map([
       ['updatePinnedMessages', pins.handleUpdate],
       ['updatePinnedChannelMessages', pins.handleUpdate],
@@ -135,6 +139,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
         ...messages, ...outgoing, ...createChatMethods(client), ...createTransferMethods(client, messages),
         pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
         sendPoll: polls.sendPoll, closePoll: polls.closePoll,
+        answerJoinRequest: joinRequests.answerJoinRequest,
         media: createMediaMethods(client, messages.find)
       },
       verify,

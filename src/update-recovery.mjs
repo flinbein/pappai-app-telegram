@@ -102,8 +102,9 @@ export async function startRecoveringUpdates(client, {
   manager._saveUpdatesStorage = async (...args) => {
     await pending
     if (failed || manager.client.destroyed) return
-    // A global difference can advance pts before its channel updates reach the next loop tick.
-    if (manager.pendingPtsUpdates.length || manager.pendingPtsUpdatesPostponed.length) return
+    // A difference can advance the cursor before queued updates reach the next loop tick.
+    if (manager.pendingPtsUpdates.length || manager.pendingPtsUpdatesPostponed.length ||
+        manager.pendingUnorderedUpdates.length) return
     checkpoint = (async () => {
       await saveUpdates(...args)
       await save(await updates.getState())

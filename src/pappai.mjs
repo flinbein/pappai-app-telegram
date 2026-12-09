@@ -35,6 +35,7 @@ const methods = new Map([
     'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward', 'pin', 'unpin', 'unpinAll', 'setReaction']
     .map(name => [prefix + name, name]),
   ['telegram.callback.answer', 'answerCallback'],
+  ['telegram.joinRequest.answer', 'answerJoinRequest'],
   ['telegram.poll.send', 'sendPoll'],
   ['telegram.poll.close', 'closePoll'],
   ['telegram.chat.get', 'getChat'],
