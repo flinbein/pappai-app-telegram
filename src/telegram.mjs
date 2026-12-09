@@ -8,6 +8,7 @@ import { createChatMethods } from './chats.mjs'
 import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
+import { createBotMembershipHandler } from './bot-membership.mjs'
 import { createPollAddressStore, createPollMethods } from './polls.mjs'
 import { startRecoveringUpdates } from './update-recovery.mjs'
 
@@ -104,6 +105,10 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const reactions = createReactionMethods(client, { resolveMessage: messages.resolveMessage, emit: publish })
     const addresses = pollAddresses ?? await createPollAddressStore(updateDirectory, packet.botId)
     const polls = createPollMethods(client, { ...messages, addresses, emit: publish, publish: publishMessage })
+    const membership = createBotMembershipHandler(String(bot.id), publish)
+    const handleUpdate = update => update.name === 'chat_member'
+      ? membership(update.data)
+      : messages.handleUpdate(update)
     const rawUpdateHandlers = new Map([
       ['updatePinnedMessages', pins.handleUpdate],
       ['updatePinnedChannelMessages', pins.handleUpdate],
@@ -112,7 +117,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
       ['updateMessagePoll', polls.handleUpdate]
     ])
     if (!recover) {
-      client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+      client.onUpdate.add(update => { void handleUpdate(update).catch(() => {}) })
       client.onRawUpdate.add(({ update }) => {
         const handle = rawUpdateHandlers.get(update._)
         if (handle) void handle(update).catch(() => {})
@@ -141,7 +146,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
             await ready.promise
             if (client._client.destroyed) return
             await onUpdate?.(update)
-            await messages.handleUpdate(update)
+            await handleUpdate(update)
           },
           rawUpdateTypes: rawUpdateHandlers,
           async handleRawUpdate(update) {

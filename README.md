@@ -24,6 +24,38 @@ Use `telegram.bot.getStatus` to inspect the connection. When Telegram invalidate
 
 The bot session and its update cursor are stored in the executor's private `/tmp/pappai-telegram`. Keep the pappai private temporary root on a persistent volume. After the first connection establishes a baseline, restarting the bot requests updates Telegram still makes available from the saved cursor. The process waits for pappai to accept each recovered event before saving the cursor. Subscribers can see repeats after an interrupted batch and should deduplicate when needed. Telegram controls how much of a gap it can recover.
 
+## Use the bot from an agent
+
+1. Find the bot APP ID with `pappai_discover`, or use the ID supplied by the workspace operator. The authorizer, bot and optional history store are separate APPs.
+2. Ask the bot APP for its current contract with `pappai_help`.
+
+   ```json
+   {"node":"TELEGRAM_BOT_APP_ID","features":["telegram","telegram.**"],"doc":true,"schema":true}
+   ```
+
+3. Call ordinary methods with `pappai_call`. Put the arguments in `data`. Check the returned `ok` and `code`, or the tool error if the call was rejected. Start with `telegram.bot.getStatus` and `data: {}`. The `ready` state means the Telegram connection is usable.
+4. Take the Telegram chat, message and topic IDs from an event or method result. For example, to reply to a message in a private bot topic, use both the topic and the message ID.
+
+   ```json
+   {"node":"TELEGRAM_BOT_APP_ID","method":"telegram.message.send","data":{"chatId":"123456789","topicId":42,"replyToMessageId":81,"text":"Received.","idempotencyKey":"reply-to-81"}}
+   ```
+
+   In a `telegram.message.created` event, the reply target is `data.message.messageId`; `data.chatId` and `data.topicId` are beside `message`. Telegram chat IDs are decimal strings; message and topic IDs are integers. Grant the method on the bot APP for that address. Use the same `idempotencyKey` and payload for an uncertain retry of this reply.
+
+To receive events, grant the receiving APP the event on the bot APP and configure a runner route. A process APP uses a named subscription under its persistent worker. A Codex APP uses an event trigger with `session` to start or resume a conversation. Require both `chatId` and `topicId` in the permit for one topic. `telegram.bot.membershipChanged` is chat-wide and carries no topic ID.
+
+From a Codex APP shell, open pipe methods with `pappai cli --pipe APP_ID METHOD INPUT_JSON`. External MCP clients use `pappai_stream_open` and the matching read, write and close-input tools. The method docs explain what to send on stdin and whether stdout is JSON or raw bytes. See [Files and streams](#files-and-streams) and `telegram.message.streams`.
+
+## Bot membership
+
+Subscribe to `telegram.bot.membershipChanged` to observe changes to this bot’s own status in a basic group or supergroup. The event includes `chatId`, `chatType`, `botId`, `previousStatus`, `status` and `occurredAt`. It is independent of permission to read messages. For example, a membership-only permit for one supergroup could be:
+
+```json
+{"node":"TELEGRAM_BOT_APP_ID","events":{"telegram.bot.membershipChanged":{"type":"object","required":["chatId"],"properties":{"chatId":{"const":"-1001234567890"}}}}}
+```
+
+Statuses are `left`, `member`, `administrator`, `owner`, `restricted` and `banned`. The event is emitted when Telegram reports a change and the adapter can confirm the group type. Each emitted event represents a transition between two statuses.
+
 ## Chat
 
 - `telegram.chat.get` reads the current chat title or the display name of a private-chat peer. `telegram.topic.get` reads the current title of a known topic using `chatId` and `topicId`.

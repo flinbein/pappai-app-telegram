@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { ChatMemberUpdate, PeersIndex } from '@mtcute/node'
+import { createBotMembershipHandler } from '../src/bot-membership.mjs'
+
+const botId = 42
+const chatId = 51
+const channelId = 1234567890
+const date = 1760000000
+const group = { _: 'chat', id: chatId, title: 'Test' }
+const supergroup = { _: 'channel', id: channelId, megagroup: true, title: 'Test' }
+const member = { _: 'chatParticipant', userId: botId }
+const administrator = { _: 'chatParticipantAdmin', userId: botId }
+const botPeer = { _: 'peerUser', userId: botId }
+const joined = { _: 'channelParticipantSelf', userId: botId }
+const admin = { _: 'channelParticipantAdmin', userId: botId }
+const blocked = { _: 'channelParticipantBanned', peer: botPeer, left: true,
+  bannedRights: { _: 'chatBannedRights', viewMessages: true } }
+const restricted = { ...blocked, left: false, bannedRights: { _: 'chatBannedRights', sendMessages: true } }
+
+function typed(update, peer) {
+  return new ChatMemberUpdate(update, PeersIndex.from({ chats: peer ? [peer] : [] }))
+}
+
+function published(id, chatType, previousStatus, status) {
+  return ['telegram.bot.membershipChanged', {
+    chatId: id, chatType, botId: String(botId), previousStatus, status,
+    occurredAt: new Date(date * 1000).toISOString()
+  }, true]
+}
+
+test('basic-group joins, role changes and removal use the bot as subject', async () => {
+  const events = []
+  const handle = createBotMembershipHandler(String(botId), (...event) => events.push(event))
+  const update = { _: 'updateChatParticipant', chatId, date, actorId: 99, userId: botId }
+  for (const [prevParticipant, newParticipant] of [[undefined, member], [member, administrator],
+    [administrator, member], [member, undefined]]) {
+    await handle(typed({ ...update, prevParticipant, newParticipant }, group))
+  }
+  assert.deepEqual(events, [
+    published('-51', 'group', 'left', 'member'),
+    published('-51', 'group', 'member', 'administrator'),
+    published('-51', 'group', 'administrator', 'member'),
+    published('-51', 'group', 'member', 'left')
+  ])
+})
+
+test('supergroup events distinguish promotion, restriction, ban and unban', async () => {
+  const events = []
+  const handle = createBotMembershipHandler(String(botId), (...event) => events.push(event))
+  const update = { _: 'updateChannelParticipant', channelId, date, actorId: 99, userId: botId }
+  for (const [prevParticipant, newParticipant] of [[joined, admin], [admin, restricted],
+    [restricted, blocked], [blocked, { _: 'channelParticipantLeft', peer: botPeer }]]) {
+    const peer = newParticipant.left ? { _: 'channelForbidden', id: channelId, megagroup: true } : supergroup
+    await handle(typed({ ...update, prevParticipant, newParticipant }, peer))
+  }
+  assert.deepEqual(events, [
+    published('-1001234567890', 'supergroup', 'member', 'administrator'),
+    published('-1001234567890', 'supergroup', 'administrator', 'restricted'),
+    published('-1001234567890', 'supergroup', 'restricted', 'banned'),
+    published('-1001234567890', 'supergroup', 'banned', 'left')
+  ])
+})
+
+test('ignores other participants, unsupported chats, contradictory identities and unchanged status', async () => {
+  const handle = createBotMembershipHandler(String(botId), () => assert.fail('Unexpected membership event'))
+  const update = { _: 'updateChannelParticipant', channelId, date, actorId: botId, userId: botId,
+    prevParticipant: joined, newParticipant: admin }
+  await handle(typed({ ...update, userId: 99 }, supergroup))
+  await handle(typed(update, { ...supergroup, megagroup: undefined, broadcast: true }))
+  await handle(typed(update, { ...supergroup, monoforum: true }))
+  await handle(typed(update))
+  await handle(typed({ ...update, newParticipant: { ...admin, userId: 99 } }, supergroup))
+  await handle(typed({ ...update, prevParticipant: { ...admin, rank: 'old' } }, supergroup))
+  await handle(typed({ ...update, newParticipant: { _: 'unknownParticipant' } }, supergroup))
+  await handle(typed({ ...update, date: 0 }, supergroup))
+  const invalidChatId = 1234567890123
+  await handle(typed({ _: 'updateChatParticipant', chatId: invalidChatId, userId: botId,
+    date, newParticipant: member }, { ...group, id: invalidChatId }))
+  const invalidChannelId = 1002147483649
+  await handle(typed({ ...update, channelId: invalidChannelId }, { ...supergroup, id: invalidChannelId }))
+})

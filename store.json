@@ -17,7 +17,7 @@
           "type": "document",
           "version": "1",
           "description": "Work with Telegram message history.",
-          "doc": "This optional APP indexes authorized events from one or more Telegram bot APPs. Its local search and the source bot's message methods require separate permissions."
+          "doc": "This optional APP indexes authorized events from one or more Telegram bot APPs. Search this APP using telegram.history.search and botAppId. Read the current full message on that bot APP using telegram.message.get. Search and full-message reads use separate permissions. Use pappai_help with doc and schema enabled on the store APP to inspect search filters and results."
         },
         "telegram.history": {
           "type": "document",

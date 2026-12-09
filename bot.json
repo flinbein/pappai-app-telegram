@@ -16,6 +16,78 @@
     "settings": {
       "queue": { "slots": 4 },
       "features": {
+        "telegram.bot.membershipChanged": {
+          "type": "event",
+          "version": "1",
+          "description": "The Telegram bot changed its membership status in a group.",
+          "doc": "Subscribe to this event on the bot APP for joins, departures and role changes of this bot. Restrict its event permit by chatId if needed. Use chatId in filters for this chat-wide event. A membership-only event permit is sufficient. previousStatus and status describe the two states. A restriction while the bot remains a member is restricted; a ban that prevents reading the chat is banned. Left also covers removal without a ban. Telegram must send a membership change and the adapter must be able to confirm the group type.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-[1-9][0-9]{0,15}$"
+                },
+                "chatType": {
+                  "enum": [
+                    "group",
+                    "supergroup"
+                  ]
+                },
+                "botId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "previousStatus": {
+                  "enum": [
+                    "left",
+                    "member",
+                    "administrator",
+                    "owner",
+                    "restricted",
+                    "banned"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "left",
+                    "member",
+                    "administrator",
+                    "owner",
+                    "restricted",
+                    "banned"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "chatId",
+                "chatType",
+                "botId",
+                "previousStatus",
+                "status",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "telegram.events": {
+          "type": "document",
+          "version": "1",
+          "description": "Route Telegram events to an APP or a named Codex session.",
+          "doc": "Use the bot APP ID as the source in the receiver’s event permit and its runner configuration. For a process APP add a subscription under its persistent worker. For a Codex APP use an event trigger with session to start or resume a named session, or a subscription to deliver to an existing session. Match the exact event name. Restrict scoped events by chatId and require topicId for a specific topic. In a process event envelope from is the source bot APP ID and data is the Telegram payload; Codex can receive these records in events. Recovered events can be repeated after interruption. For message events take the address from the event schema; see telegram.message.deletedUnresolved for deletions without a chat."
+        },
+        "telegram.errors": {
+          "type": "document",
+          "version": "1",
+          "description": "Interpret Telegram method results and recover from failures.",
+          "doc": "For ordinary methods read the returned ok field and code when ok is false. MCP transports may mark a domain failure as a tool error and include its code in structuredContent or the JSON body. pappai can also reject a call before Telegram receives it. With not_ready, read telegram.bot.getStatus. invalid_input means correct the request using the method schema. With message_unavailable, peer_unavailable or topic_unavailable, recheck the actual address and permits. telegram_forbidden means Telegram denied the operation; pappai permission denials are checked separately. Respect retryAfterSeconds when present. For outcome_unknown after sending, preserve the operation identity as described in telegram.message.retries. For partial_transfer, use the confirmed message addresses in the result. Inspect the specific method output schema for its result shape."
+        },
         "telegram.poll": {
           "type": "document",
           "version": "1",
@@ -26,7 +98,7 @@
           "type": "method",
           "version": "1",
           "description": "Send an ordinary single-choice poll.",
-          "doc": "Supply a chatId, a question and 2–12 distinct options. Polls are anonymous by default. Set anonymous to false for an ordinary non-anonymous poll where Telegram permits it. Use replyToMessageId to reply in a thread, especially in private bot topics, and topicId when required by the permit. Keep the returned messageId for closing and the option IDs for reading aggregate updates. Use the same idempotencyKey or retryOfCallId for an uncertain retry.",
+          "doc": "Supply a chatId, a question and 2–12 distinct options. Polls are anonymous by default. Set anonymous to false for an ordinary non-anonymous poll where Telegram permits it. Use replyToMessageId to reply in a thread, especially in private bot topics, and topicId when required by the permit. Keep the returned messageId for closing and the option IDs for reading aggregate updates. Use the same idempotencyKey or retryOfCallId for an uncertain retry. Example data: {\"chatId\":\"-1001234567890\",\"topicId\":42,\"replyToMessageId\":81,\"question\":\"Which time?\",\"options\":[\"09:00\",\"10:00\"],\"idempotencyKey\":\"poll-meeting-81\" }.",
           "schema": {
             "input": {
               "type": "object",
@@ -332,13 +404,13 @@
           "type": "document",
           "version": "1",
           "description": "Telegram bot status, chats, topics, messages, media and callbacks.",
-          "doc": "Use pappai_help with features [\"telegram\",\"telegram.**\"] and doc: true to browse, or select a specific operation with schema: true and doc: true. Use pappai_call for JSON methods and pappai_stream_open with mode \"pipe\" for pipe methods. Grant only the Telegram methods and events needed by the caller."
+          "doc": "This is the Telegram bot APP. Use pappai_discover to find its APP ID, then call pappai_help with {node:APP_ID,features:[\"telegram\",\"telegram.**\"],doc:true,schema:true}. Call JSON methods with pappai_call({node:APP_ID,method,data}). data is the method input object. APP visibility, method calls and event subscriptions have separate permissions. Use Telegram chat IDs as decimal strings and take message, topic and attachment IDs from events or results. Read telegram.errors for failures and telegram.events for subscribing. For a pipe, see telegram.message.streams and the method documentation. The optional history APP has its own ID and catalog."
         },
         "telegram.bot": {
           "type": "document",
           "version": "1",
           "description": "Telegram bot connection and authorization.",
-          "doc": "Use telegram.bot.getStatus to inspect the connection. When it reports authorization_required, an authorized operator can call telegram.bot.reauthorize after checking the bot and authorizer APP options. Configure botToken as a secret. The bot passes it privately to the authorizer by pipe and retains the private MTProto session."
+          "doc": "Use telegram.bot.getStatus to inspect the connection. When it reports authorization_required, an authorized operator can call telegram.bot.reauthorize after checking the bot and authorizer APP options. Configure botToken as a secret. The bot passes it privately to the authorizer by pipe and retains the private MTProto session. Subscribe to telegram.bot.membershipChanged to observe joins, departures and role changes of this bot in groups. Filter by chatId independently from message permissions."
         },
         "telegram.message": {
           "type": "document",
@@ -350,13 +422,13 @@
           "type": "document",
           "version": "1",
           "description": "Retry one Telegram send with a stable operation identity.",
-          "doc": "For one logical send, use either a stable idempotencyKey chosen before the first attempt or retryOfCallId set to the first failed call’s structuredContent.callId. Keep the same payload and the first key or ID across retries. A new message or dice roll needs a new key or call. Telegram controls the deduplication window. outcome_unknown can mean the send happened without a confirmed message ID. For a pipe send, keep the same idempotencyKey in the stream input and send the same body again if the stream result is lost."
+          "doc": "For one logical send, choose a stable idempotencyKey before the first attempt. If you did not set a key and the client exposes the first failed call’s structuredContent.callId, pass that ID as retryOfCallId. Built-in Codex tools may omit the ID; use idempotencyKey for those calls. Supply only one retry field. Preserve the same payload and first key or ID across retries. A new send needs a new key. Telegram controls the deduplication window. outcome_unknown can mean the send happened without a confirmed message ID. For pipe sends keep the same idempotencyKey in the stream input and send the same body again if the result is lost."
         },
         "telegram.message.streams": {
           "type": "document",
           "version": "1",
           "description": "Send or edit large ordinary and rich-message bodies over a pipe.",
-          "doc": "Open with pappai_stream_open in pipe mode and put the address in input. Write the UTF-8 JSON body as base64 chunks with pappai_stream_write, close stdin with pappai_stream_close_input, then read the stream to exit with pappai_stream_read. Decode and concatenate stdout before parsing its JSON result. Confirm success with exit code 0 and result.ok. The JSON body limit is 256 KiB and Telegram’s content limits still apply. To retry an uncertain pipe send, set a stable idempotencyKey in the stream input before the first attempt."
+          "doc": "Inside a Codex APP shell, run pappai cli --pipe APP_ID METHOD INPUT_JSON. Put the address in INPUT_JSON, write the separate UTF-8 JSON body to stdin and close stdin. With an external MCP client use pappai_stream_open with mode pipe and the address in input. Write the body as base64 chunks with pappai_stream_write, close stdin with pappai_stream_close_input, then read to exit with pappai_stream_read. Decode and concatenate stdout before parsing its JSON. The stdout JSON shape matches the output schema of the corresponding telegram.message.send, edit, sendRich or editRich method. Confirm a text or rich write with exit code 0 and result.ok. telegram.media.stream instead returns raw file bytes; accept them only after exit code 0. The structured message body limit is 256 KiB. Telegram content limits still apply. Use the same idempotencyKey and body to retry an uncertain pipe send."
         },
         "telegram.media": {
           "type": "document",
@@ -374,10 +446,49 @@
           "type": "method",
           "version": "1",
           "description": "Inspect the bot connection and authorization state.",
-          "doc": "Call with data {}. Read the connection state and public bot identity. Subscribe to telegram.bot.statusChanged if you need change notifications.",
+          "doc": "Call with data {}. ready means the bot can handle Telegram operations. connecting is initial setup or reauthorization, reconnecting is recovery, and authorization_required needs an operator to check the saved configuration. bot, when present, gives the Telegram userId and optional username. Subscribe to telegram.bot.statusChanged for changes.",
           "schema": {
             "input": {
               "type": "object",
+              "additionalProperties": false
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "state": {
+                  "enum": [
+                    "connecting",
+                    "ready",
+                    "reconnecting",
+                    "authorization_required"
+                  ]
+                },
+                "bot": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
+                    },
+                    "username": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "userId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ok",
+                "state"
+              ],
               "additionalProperties": false
             }
           }
@@ -386,11 +497,73 @@
           "type": "method",
           "version": "1",
           "description": "Request and validate a replacement Telegram session.",
-          "doc": "Call with data {} only when replacing the saved authorization is intended. The bot uses its configured authorizerAppId and secret botToken. Inspect telegram.bot.getStatus for the resulting state. Restart the APP after changing its options so the process uses the new configuration.",
+          "doc": "Call with data {} only when replacing the saved authorization is intended. The bot uses its configured authorizerAppId and secret botToken. Inspect telegram.bot.getStatus for the resulting state. Restart the APP after changing its options so the process uses the new configuration. authorization_in_progress means another authorization or connection operation is running. authorization_failed means a valid replacement session could not be established. Check getStatus before deciding whether another attempt is appropriate.",
           "schema": {
             "input": {
               "type": "object",
               "additionalProperties": false
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "state": {
+                      "enum": [
+                        "connecting",
+                        "ready",
+                        "reconnecting",
+                        "authorization_required"
+                      ]
+                    },
+                    "bot": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,19}$"
+                        },
+                        "username": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "userId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "enum": [
+                        "authorization_in_progress",
+                        "authorization_failed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
             }
           }
         },
@@ -398,7 +571,49 @@
           "type": "event",
           "version": "1",
           "description": "The bot connection or authorization state changed.",
-          "doc": "Carries the connection state, current public bot identity when available and occurredAt."
+          "doc": "Reports a change in the Telegram connection state. The bot field is absent until the identity is available. occurredAt is UTC. Use telegram.bot.getStatus to read the current state at startup.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "connecting",
+                    "ready",
+                    "reconnecting",
+                    "authorization_required"
+                  ]
+                },
+                "bot": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
+                    },
+                    "username": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "userId"
+                  ],
+                  "additionalProperties": false
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "state",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          }
         },
         "telegram.message.pins": {
           "type": "document",
@@ -1727,7 +1942,7 @@
           "type": "event",
           "version": "1",
           "description": "A bounded summary of a new Telegram message.",
-          "doc": "A bounded new-message summary. Use chatId, message.messageId and topicId when present with telegram.message.get to read the full snapshot. origin distinguishes Telegram updates from messages generated by a pappai method.",
+          "doc": "A bounded new-message summary. Use chatId, message.messageId and topicId when present with telegram.message.get to read the full snapshot. origin distinguishes Telegram updates from messages generated by a pappai method. The message text can be truncated. Use the full read when the handler needs the complete current content.",
           "schema": {
             "data": {
               "type": "object",
@@ -2397,7 +2612,7 @@
           "type": "event",
           "version": "1",
           "description": "A Telegram message was edited.",
-          "doc": "A bounded edited-message summary. Use chatId, message.messageId and topicId when present to read the current message. Filter by origin if handlers should ignore edits initiated through pappai.",
+          "doc": "A bounded edited-message summary. Use chatId, message.messageId and topicId when present to read the current message. Filter by origin if handlers should ignore edits initiated through pappai. Read the changed message with chatId, message.messageId and topicId when present.",
           "schema": {
             "data": {
               "type": "object",
@@ -3043,7 +3258,7 @@
           "type": "method",
           "version": "1",
           "description": "Stream one confirmed message attachment as raw stdout bytes.",
-          "doc": "Open a pipe with chatId, messageId, an optional topicId and attachmentId if needed. No destination path or file grant is needed. Close stdin, then decode the base64 stdout chunks from pappai_stream_read as raw bytes. Read until exit and accept the bytes only after exit code 0.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.media.stream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"messageId\": 78\n  },\n  \"mode\": \"pipe\"\n}\n```",
+          "doc": "In a Codex APP shell use pappai cli --pipe APP_ID telegram.media.stream INPUT_JSON and redirect stdout to a file. With an external MCP client open a pipe with chatId, messageId, an optional topicId and attachmentId if needed. No destination path or file grant is needed. Close stdin, then decode the base64 stdout chunks from pappai_stream_read as raw bytes. Read until exit and accept the bytes only after exit code 0.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.media.stream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"messageId\": 78\n  },\n  \"mode\": \"pipe\"\n}\n```",
           "pipe": true,
           "schema": {
             "input": {

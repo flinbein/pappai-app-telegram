@@ -17,3 +17,19 @@ for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'examples/t
     }
   })
 }
+
+test('the agent catalog documents every method and advertises schemas for JSON results and events', () => {
+  for (const filename of ['authorizer.json', 'bot.json', 'store.json']) {
+    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
+    assert.match(features.telegram.doc, /pappai_help/)
+    for (const [name, feature] of Object.entries(features)) {
+      assert.ok(feature.description && feature.doc, name)
+      if (feature.type === 'method') {
+        assert.ok(Object.hasOwn(feature.schema ?? {}, 'input'), name)
+        if (!feature.pipe) assert.ok(Object.hasOwn(feature.schema, 'output'), name)
+      } else if (feature.type === 'event') {
+        assert.ok(Object.hasOwn(feature.schema ?? {}, 'data'), name)
+      }
+    }
+  }
+})
