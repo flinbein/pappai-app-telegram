@@ -34,7 +34,7 @@ function groupForum(message) {
   try { return message.chat.isForum === true } catch { return false }
 }
 
-function topicId(message) {
+export function topicId(message) {
   const { raw } = message
   if (raw.replyTo?._ === 'messageReplyHeader' && raw.replyTo.forumTopic === true) {
     // Bot forums in private chats also provide an explicit forum flag.

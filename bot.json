@@ -104,6 +104,644 @@
             "description": "The bot connection or authorization state changed.",
             "doc": "Carries the connection state, current public bot identity when available and occurredAt."
           },
+          "telegram.message.pins": {
+            "type": "document",
+            "version": "1",
+            "description": "Manage pinned messages and subscribe to pin changes.",
+            "doc": "Use telegram.message.pin or telegram.message.unpin with a message address. Grant telegram.message.unpinAll separately and require topicId in a topic-only grant. Subscribe to telegram.message.pinChanged for native changes."
+          },
+          "telegram.message.pin": {
+            "type": "method",
+            "version": "1",
+            "description": "Pin a message.",
+            "doc": "Use chatId and messageId. Include topicId when a topic-scoped permit requires it. The bot checks the actual message before calling Telegram. Notifications are disabled by default. Set notify to true to ask Telegram to notify about the pin. Telegram checks the rights of the bot in the chat.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.pin\",\n  \"data\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78\n  }\n}\n```",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "notify": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.unpin": {
+            "type": "method",
+            "version": "1",
+            "description": "Unpin one message.",
+            "doc": "Use chatId and messageId. Include topicId when a topic-scoped permit requires it. The bot checks the actual message before calling Telegram. Telegram checks the rights of the bot in the chat.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.unpin\",\n  \"data\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78\n  }\n}\n```",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.unpinAll": {
+            "type": "method",
+            "version": "1",
+            "description": "Unpin all messages in the specified chat or topic.",
+            "doc": "Omit topicId for a chat-wide operation only if your permit allows it. Supply the actual topicId, including 1 for General, to limit the operation to one forum topic. Telegram checks the rights of the bot in the chat.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.unpinAll\",\n  \"data\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42\n  }\n}\n```",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "chatId"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.pinChanged": {
+            "type": "event",
+            "version": "1",
+            "description": "Telegram pinned or unpinned a message.",
+            "doc": "Includes chatId, messageId and pinned. The event includes topicId when the bot can confirm the topic. A topic-filtered subscription should require topicId. Bulk unpin does not guarantee per-message events.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "pinned"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.message.reactions": {
+            "type": "document",
+            "version": "1",
+            "description": "Set a bot reaction and subscribe to Telegram reaction updates.",
+            "doc": "Use telegram.message.setReaction to replace the current reaction of the bot or pass null to clear it. Subscribe separately to telegram.message.reactionChanged for attributed updates and telegram.message.reactionCountsChanged for aggregate counts. Telegram controls which updates the bot receives and can require chat administrator rights."
+          },
+          "telegram.message.setReaction": {
+            "type": "method",
+            "version": "1",
+            "description": "Set, replace or clear the reaction of the bot on a message.",
+            "doc": "Use chatId and messageId. Include topicId when a topic-scoped permit requires it. The bot checks the actual message before calling Telegram. Supply {type:\"emoji\",emoji:\"👍\"} or {type:\"customEmoji\",customEmojiId:\"123456789\"} if Telegram allows it in the chat. Pass reaction:null to clear the current reaction. To request a large animation, supply big:true with a reaction. The big flag has no effect when clearing. Telegram controls the allowed reactions. An ok:true result confirms that Telegram accepted the request.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.setReaction\",\n  \"data\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78,\n    \"reaction\": {\n      \"type\": \"emoji\",\n      \"emoji\": \"👍\"\n    }\n  }\n}\n```",
+            "schema": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "reaction": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "emoji"
+                          },
+                          "emoji": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "emoji"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "customEmoji"
+                          },
+                          "customEmojiId": {
+                            "type": "string",
+                            "pattern": "^-?[1-9][0-9]{0,18}$"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "customEmojiId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "big": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "reaction"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": false
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "retryAfterSeconds": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "telegram.message.reactionChanged": {
+            "type": "event",
+            "version": "1",
+            "description": "Telegram reported a reaction change with an actor.",
+            "doc": "Lists the actor and the old and new reactions. Includes topicId only when the bot can confirm it. Grants for a single topic should require topicId.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "user",
+                          "chat",
+                          "channel"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "pattern": "^-?[1-9][0-9]{0,15}$"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "oldReactions": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "emoji"
+                            },
+                            "emoji": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "emoji"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "customEmoji"
+                            },
+                            "customEmojiId": {
+                              "type": "string",
+                              "pattern": "^-?[1-9][0-9]{0,18}$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "customEmojiId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "paid"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "newReactions": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "emoji"
+                            },
+                            "emoji": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "emoji"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "customEmoji"
+                            },
+                            "customEmojiId": {
+                              "type": "string",
+                              "pattern": "^-?[1-9][0-9]{0,18}$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "customEmojiId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "paid"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "occurredAt",
+                  "actor",
+                  "oldReactions",
+                  "newReactions"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "telegram.message.reactionCountsChanged": {
+            "type": "event",
+            "version": "1",
+            "description": "Telegram reported aggregate reaction counts.",
+            "doc": "Each item names a reaction and its count. The update provides no actor. When the event reaches the size limit, reactions contains a prefix and totalReactionTypes gives the size before truncation. Includes topicId only when the bot can confirm it.",
+            "schema": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "pattern": "^-?[1-9][0-9]{0,15}$"
+                  },
+                  "topicId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "messageId": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reactions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "reaction": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "emoji"
+                                },
+                                "emoji": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "emoji"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "customEmoji"
+                                },
+                                "customEmojiId": {
+                                  "type": "string",
+                                  "pattern": "^-?[1-9][0-9]{0,18}$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "customEmojiId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "paid"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "reaction",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "totalReactionTypes": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "chatId",
+                  "messageId",
+                  "occurredAt",
+                  "reactions"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
           "telegram.message.get": {
             "type": "method",
             "version": "1",

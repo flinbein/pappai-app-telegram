@@ -46,12 +46,17 @@ test('a restarted mtcute client requests missed updates from the durable per-bot
   const handled = Promise.withResolvers()
   const release = Promise.withResolvers()
   try {
-    await startRecoveringUpdates(restarted, { directory, botId, async handleUpdate(update) {
-      handled.resolve()
-      await release.promise
-      seen.push([update.name, update.data.messageIds])
-    } })
-    await handled.promise
+    await startRecoveringUpdates(restarted, {
+      directory, botId, rawUpdateTypes: new Set(['updateDeleteMessages']),
+      async handleRawUpdate(update) {
+        handled.resolve()
+        await release.promise
+        seen.push([update._, update.messages])
+      },
+      handleUpdate(update) { seen.push([update.name, update.data.messageIds]) }
+    })
+    assert.equal(await Promise.race([handled.promise.then(() => 'raw'), restartedCatchUp.then(() => 'finished')]), 'raw')
+    assert.deepEqual(seen, [['delete_message', [900]]])
     const before = testClient()
     try {
       const observed = Promise.withResolvers()
@@ -68,7 +73,7 @@ test('a restarted mtcute client requests missed updates from the durable per-bot
       await before.destroy()
     }
     await restartedCatchUp
-    assert.deepEqual(seen, [['delete_message', [900]]])
+    assert.deepEqual(seen, [['delete_message', [900]], ['updateDeleteMessages', [900]]])
   } finally {
     release.resolve()
     await restarted.destroy()

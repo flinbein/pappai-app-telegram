@@ -33,7 +33,7 @@ export async function requestSession({ authorizerId, token, env = process.env },
 const prefix = 'telegram.message.'
 const methods = new Map([
   ...['get', 'send', 'edit', 'delete', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich',
-    'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward']
+    'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward', 'pin', 'unpin', 'unpinAll', 'setReaction']
     .map(name => [prefix + name, name]),
   ['telegram.callback.answer', 'answerCallback'],
   ['telegram.chat.get', 'getChat'],

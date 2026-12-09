@@ -11,7 +11,9 @@ async function loadCursor(target) {
   }
 }
 
-export async function startRecoveringUpdates(client, { directory, botId, handleUpdate, onFailure = () => {} }) {
+export async function startRecoveringUpdates(client, {
+  directory, botId, handleUpdate, rawUpdateTypes, handleRawUpdate, onFailure = () => {}
+}) {
   if (!/^[1-9][0-9]{0,19}$/.test(botId)) throw Error('Invalid bot ID')
   const target = join(directory, `updates-${botId}.json`)
   const { updates, provider } = client.storage
@@ -83,10 +85,14 @@ export async function startRecoveringUpdates(client, { directory, botId, handleU
     manager.stopLoop()
     onFailure()
   }
-  client.onUpdate.add(update => {
+  const enqueue = (handler, update) => {
     pending = pending.then(() => {
-      if (!failed && !manager.client.destroyed) return handleUpdate(update)
+      if (!failed && !manager.client.destroyed) return handler(update)
     }).catch(fail)
+  }
+  client.onUpdate.add(update => enqueue(handleUpdate, update))
+  if (handleRawUpdate) client.onRawUpdate.add(({ update }) => {
+    if (rawUpdateTypes.has(update._)) enqueue(handleRawUpdate, update)
   })
 
   // mtcute emits update handlers synchronously. Its per-batch save is the first point

@@ -6,6 +6,8 @@ import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
 import { createChatMethods } from './chats.mjs'
 import { createTransferMethods } from './transfer.mjs'
+import { createPinMethods } from './pins.mjs'
+import { createReactionMethods } from './reactions.mjs'
 import { startRecoveringUpdates } from './update-recovery.mjs'
 
 class QuietPlatform extends NodePlatform {
@@ -97,7 +99,21 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const messages = createMessageMethods(client, publishMessage, {
       botId: String(bot.id), emit: publish, describeAttachments
     })
-    if (!recover) client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+    const pins = createPinMethods(client, { ...messages, emit: publish })
+    const reactions = createReactionMethods(client, { resolveMessage: messages.resolveMessage, emit: publish })
+    const rawUpdateHandlers = new Map([
+      ['updatePinnedMessages', pins.handleUpdate],
+      ['updatePinnedChannelMessages', pins.handleUpdate],
+      ['updateBotMessageReaction', reactions.handleUpdate],
+      ['updateBotMessageReactions', reactions.handleUpdate]
+    ])
+    if (!recover) {
+      client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
+      client.onRawUpdate.add(({ update }) => {
+        const handle = rawUpdateHandlers.get(update._)
+        if (handle) void handle(update).catch(() => {})
+      })
+    }
     const ready = Promise.withResolvers()
     let updateFailed = false
     let settleUpdates
@@ -108,6 +124,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
       bot,
       messages: {
         ...messages, ...outgoing, ...createChatMethods(client), ...createTransferMethods(client, messages),
+        pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
         media: createMediaMethods(client, messages.find)
       },
       verify,
@@ -120,6 +137,11 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
             if (client._client.destroyed) return
             await onUpdate?.(update)
             await messages.handleUpdate(update)
+          },
+          rawUpdateTypes: rawUpdateHandlers,
+          async handleRawUpdate(update) {
+            await ready.promise
+            if (!client._client.destroyed) await rawUpdateHandlers.get(update._)(update)
           },
           onFailure: () => { updateFailed = true }
         })
