@@ -56,6 +56,14 @@ Subscribe to `telegram.bot.membershipChanged` to observe changes to this bot’s
 
 Statuses are `left`, `member`, `administrator`, `owner`, `restricted` and `banned`. The event is emitted when Telegram reports a change and the adapter can confirm the group type. Each emitted event represents a transition between two statuses.
 
+For other participants in a basic group or supergroup, subscribe separately to `telegram.member.changed`. The bot needs administrator access for these Telegram updates. The event uses the same statuses and timestamp, with `userId` for the affected participant. A `left` to `member` transition reports actual membership and can be used to welcome the user. Recovered events describe the transition at `occurredAt`. Restrict this chat-wide subscription by chat and, optionally, by participant.
+
+```json
+{"node":"TELEGRAM_BOT_APP_ID","events":{"telegram.member.changed":{"type":"object","required":["chatId","userId"],"properties":{"chatId":{"const":"-1001234567890"},"userId":{"const":"42"}}}}}
+```
+
+Add a runner route for the same event name. The event permit is sufficient to subscribe. A welcome message requires its own method permit.
+
 ## Join requests
 
 Subscribe to `telegram.joinRequest.received` on the bot APP. The bot needs administrator rights to invite users in Telegram. The event includes `chatId`, `chatType`, `userId` and `requestedAt`. Scope the event permit by `chatId` and optionally by `userId`. This is a chat-wide event.

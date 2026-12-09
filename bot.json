@@ -76,6 +76,27 @@
             }
           }
         },
+        "telegram.member.changed": {
+          "type": "event",
+          "version": "1",
+          "description": "A participant changed membership status in a Telegram group.",
+          "doc": "Subscribe to telegram.member.changed on the bot APP to follow another participant joining, leaving, changing role, being restricted or being banned in a basic group or supergroup. Changes to this bot are reported by telegram.bot.membershipChanged. The bot needs administrator access to receive other participants' updates. The event describes a transition at occurredAt, including during catch-up. previousStatus and status use the same six states as the bot membership event. restricted means the user remains a member with restrictions, and banned means the user cannot read the chat. left also covers removal without a ban. Changes within one status, such as editing an administrator title, do not produce an event. Scope the event permit by chatId and optionally by userId, the affected participant. Use the same event name in the subscriber's runner route. This event is chat-wide.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "properties": {
+                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
+                "chatType": { "enum": ["group", "supergroup"] },
+                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
+                "previousStatus": { "enum": ["left", "member", "administrator", "owner", "restricted", "banned"] },
+                "status": { "enum": ["left", "member", "administrator", "owner", "restricted", "banned"] },
+                "occurredAt": { "type": "string", "format": "date-time" }
+              },
+              "required": ["chatId", "chatType", "userId", "previousStatus", "status", "occurredAt"],
+              "additionalProperties": false
+            }
+          }
+        },
         "telegram.joinRequest": {
           "type": "document",
           "version": "1",

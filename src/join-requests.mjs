@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import Long from 'long'
-import { telegramGroupAddress, telegramUpdateChat, validTelegramUserId } from './group-address.mjs'
-import { peerId, telegramFailure } from './messages.mjs'
+import { telegramGroupAddress, validTelegramUserId } from './group-address.mjs'
+import { telegramFailure } from './messages.mjs'
 
 const queryLifetime = 10_000
 const maxRecentRequests = 4096
@@ -17,14 +17,7 @@ export function createJoinRequestMethods(client, publish, now = Date.now) {
       if (raw?._ !== 'updateBotChatInviteRequester' || !validTelegramUserId(raw.userId) ||
           !Number.isSafeInteger(raw.qts) || raw.qts <= 0 || !Number.isSafeInteger(raw.date) || raw.date <= 0) return
 
-      const peer = raw.peer
-      let chat
-      if (peer?._ === 'peerChannel') {
-        chat = telegramUpdateChat(update)
-        const markedId = peerId(peer)
-        if (!chat && markedId) chat = await client.storage.peers.getCompleteById(Number(markedId))
-      }
-      const address = telegramGroupAddress(peer, chat)
+      const address = await telegramGroupAddress(update, raw.peer, id => client.storage.peers.getCompleteById(id))
       const requested = new Date(raw.date * 1000)
       if (!address || !Number.isFinite(requested.getTime())) return
 

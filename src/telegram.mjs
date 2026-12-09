@@ -8,7 +8,7 @@ import { createChatMethods } from './chats.mjs'
 import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
-import { createBotMembershipHandler } from './bot-membership.mjs'
+import { createMembershipHandler } from './bot-membership.mjs'
 import { createJoinRequestMethods } from './join-requests.mjs'
 import { createPollAddressStore, createPollMethods } from './polls.mjs'
 import { startRecoveringUpdates } from './update-recovery.mjs'
@@ -106,7 +106,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const reactions = createReactionMethods(client, { resolveMessage: messages.resolveMessage, emit: publish })
     const addresses = pollAddresses ?? await createPollAddressStore(updateDirectory, packet.botId)
     const polls = createPollMethods(client, { ...messages, addresses, emit: publish, publish: publishMessage })
-    const membership = createBotMembershipHandler(String(bot.id), publish)
+    const membership = createMembershipHandler(String(bot.id), publish, id => client.storage.peers.getCompleteById(id))
     const joinRequests = createJoinRequestMethods(client, publish)
     const handleUpdate = update => {
       if (update.name === 'chat_member') return membership(update.data)

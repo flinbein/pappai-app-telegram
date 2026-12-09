@@ -217,14 +217,14 @@ function catchUpFinished(client) {
   })
 }
 
-test('mtcute recovers a bot membership update through the acknowledged event path', { timeout: 10_000 }, async t => {
+test('mtcute recovers both membership event types through the acknowledged event path', { timeout: 10_000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'telegram-membership-updates-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const { startRecoveringUpdates } = await import('../src/update-recovery.mjs')
-  const { createBotMembershipHandler } = await import('../src/bot-membership.mjs')
+  const { createMembershipHandler } = await import('../src/bot-membership.mjs')
   const client = testClient()
   const seen = []
-  const membership = createBotMembershipHandler(botId, async (event, data, acknowledge) => {
+  const membership = createMembershipHandler(botId, async (event, data, acknowledge) => {
     const saved = JSON.parse(await readFile(join(directory, 'updates-42.json'), 'utf8'))
     seen.push({ event, data, acknowledge, qtsBeforePublish: saved.state[1] })
   })
@@ -236,8 +236,11 @@ test('mtcute recovers a bot membership update through the acknowledged event pat
       otherUpdates: [{
         _: 'updateChatParticipant', chatId: 51, actorId: 99, userId: 42, date: initialState.date + 1,
         newParticipant: { _: 'chatParticipant', userId: 42 }, qts: 2
+      }, {
+        _: 'updateChatParticipant', chatId: 51, actorId: 42, userId: 99, date: nextState.date,
+        newParticipant: { _: 'chatParticipant', userId: 99 }, qts: 3
       }],
-      state: { ...nextState, qts: 2 }
+      state: { ...nextState, qts: 3 }
     }
   }
   try {
@@ -246,11 +249,14 @@ test('mtcute recovers a bot membership update through the acknowledged event pat
       if (update.name === 'chat_member') await membership(update.data)
     } })
     await finished
-    assert.deepEqual(seen, [{ event: 'telegram.bot.membershipChanged', acknowledge: true, qtsBeforePublish: 1,
-      data: { chatId: '-51', chatType: 'group', botId, previousStatus: 'left', status: 'member',
-        occurredAt: new Date((initialState.date + 1) * 1000).toISOString() } }])
+    const transition = { chatId: '-51', chatType: 'group', previousStatus: 'left', status: 'member',
+      occurredAt: new Date(nextState.date * 1000).toISOString() }
+    assert.deepEqual(seen, [
+      { event: 'telegram.bot.membershipChanged', acknowledge: true, qtsBeforePublish: 1, data: { ...transition, botId } },
+      { event: 'telegram.member.changed', acknowledge: true, qtsBeforePublish: 1, data: { ...transition, userId: '99' } }
+    ])
     const saved = JSON.parse(await readFile(join(directory, 'updates-42.json'), 'utf8'))
-    assert.equal(saved.state[1], 2)
+    assert.equal(saved.state[1], 3)
   } finally {
     await client.destroy()
   }

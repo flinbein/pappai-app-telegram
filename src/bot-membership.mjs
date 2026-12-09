@@ -1,4 +1,4 @@
-import { telegramGroupAddress, telegramUpdateChat, validTelegramUserId } from './group-address.mjs'
+import { telegramGroupAddress, validTelegramUserId } from './group-address.mjs'
 
 const basicStatuses = new Map([
   ['chatParticipant', 'member'],
@@ -9,43 +9,49 @@ const supergroupStatuses = new Map([
   ['channelParticipant', 'member'],
   ['channelParticipantSelf', 'member'],
   ['channelParticipantAdmin', 'administrator'],
-  ['channelParticipantCreator', 'owner'],
-  ['channelParticipantLeft', 'left']
+  ['channelParticipantCreator', 'owner']
 ])
 
-function participantStatus(participant, group, botId) {
+function participantStatus(participant, group, userId, isSelf) {
   // Telegram omits the corresponding participant on join and removal.
   if (participant === undefined) return 'left'
   if (participant?._ === 'channelParticipantLeft' || participant?._ === 'channelParticipantBanned') {
-    if (group || participant.peer?._ !== 'peerUser' || participant.peer.userId !== botId) return
+    if (group || participant.peer?._ !== 'peerUser' || participant.peer.userId !== userId) return
     if (participant._ === 'channelParticipantLeft') return 'left'
     if (participant.bannedRights?._ !== 'chatBannedRights') return
     if (participant.bannedRights.viewMessages === true) return 'banned'
     return participant.left === true ? 'left' : 'restricted'
   }
-  if (participant?.userId !== botId) return
+  if (participant?.userId !== userId) return
+  if (!isSelf && (participant._ === 'channelParticipantSelf' ||
+      (participant._ === 'channelParticipantAdmin' && participant.self === true))) return
   return (group ? basicStatuses : supergroupStatuses).get(participant._)
 }
 
-export function createBotMembershipHandler(botId, publish) {
-  const subject = Number(botId)
+export function createMembershipHandler(botId, publish, getCachedChat) {
+  const self = Number(botId)
   return async update => {
     const raw = update?.raw
-    if (!validTelegramUserId(subject) || raw?.userId !== subject || !Number.isSafeInteger(raw.date) || raw.date <= 0) return
+    const userId = raw?.userId
+    if (!validTelegramUserId(self) || !validTelegramUserId(userId) || !Number.isSafeInteger(raw.date) || raw.date <= 0) return
     const group = raw._ === 'updateChatParticipant'
     if (!group && raw._ !== 'updateChannelParticipant') return
 
-    const address = group
-      ? telegramGroupAddress({ _: 'peerChat', chatId: raw.chatId })
-      : telegramGroupAddress({ _: 'peerChannel', channelId: raw.channelId }, telegramUpdateChat(update))
-    if (!address) return
+    const isSelf = userId === self
     const occurred = new Date(raw.date * 1000)
-    const previousStatus = participantStatus(raw.prevParticipant, group, subject)
-    const status = participantStatus(raw.newParticipant, group, subject)
+    const previousStatus = participantStatus(raw.prevParticipant, group, userId, isSelf)
+    const status = participantStatus(raw.newParticipant, group, userId, isSelf)
     if (Number.isNaN(occurred.getTime()) || !previousStatus || !status || status === previousStatus) return
 
-    await publish('telegram.bot.membershipChanged', {
-      ...address, botId, previousStatus, status, occurredAt: occurred.toISOString()
-    }, true)
+    const peer = group ? { _: 'peerChat', chatId: raw.chatId } : { _: 'peerChannel', channelId: raw.channelId }
+    // Keep bot membership based on the chat metadata bundled with the update.
+    const address = await telegramGroupAddress(update, peer, isSelf ? undefined : getCachedChat)
+    if (!address) return
+    const change = { ...address, previousStatus, status, occurredAt: occurred.toISOString() }
+    if (isSelf) {
+      await publish('telegram.bot.membershipChanged', { ...change, botId }, true)
+    } else {
+      await publish('telegram.member.changed', { ...change, userId: String(userId) }, true)
+    }
   }
 }

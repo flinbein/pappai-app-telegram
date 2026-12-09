@@ -172,9 +172,12 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
       properties: { chatId: { const: '123' }, topicId: { const: 42 } } }
     const readPolls = 'readPolls'
     const membership = 'telegram.bot.membershipChanged'
+    const memberChanged = 'telegram.member.changed'
     const joinRequest = 'telegram.joinRequest.received'
     const answerJoinRequest = 'telegram.joinRequest.answer'
     const groupScope = { type: 'object', required: ['chatId'], properties: { chatId: { const: '-1001234567890' } } }
+    const memberScope = { type: 'object', required: ['chatId', 'userId'],
+      properties: { ...groupScope.properties, userId: { const: '42' } } }
     const subscriber = await app('Poll subscriber', { manifest: { main: { settings: {
       cwd: packageRoot,
       features: { [readPolls]: { type: 'method', version: '1', description: 'Read observed poll events' } },
@@ -186,9 +189,10 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
         "  if (record.event) events.push(record.data)",
         "  if (record.method === 'readPolls') socket.write(JSON.stringify({ id: record.id, result: events }) + '\\n')",
         "})"
-      ].join('\n')], methods: [readPolls], subscriptions: { telegram: { events: ['telegram.poll.updated', membership, joinRequest] } } } }
+      ].join('\n')], methods: [readPolls],
+        subscriptions: { telegram: { events: ['telegram.poll.updated', membership, joinRequest, memberChanged] } } } }
     } } } }, [readPackage, { node: fake, discover: true, events: { 'telegram.poll.updated': scoped,
-        [membership]: groupScope, [joinRequest]: groupScope },
+        [membership]: groupScope, [joinRequest]: groupScope, [memberChanged]: memberScope },
       methods: { 'telegram.poll.send': scoped, 'telegram.poll.close': scoped, [answerJoinRequest]: groupScope }
     }])
     const helpParams = { node: fake, features: ['telegram', 'telegram.**'], doc: true, schema: true }
@@ -196,6 +200,7 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     assert.deepEqual(Object.keys(help).sort(), Object.keys(botManifest.main.settings.features).sort())
     assert.equal(help['telegram.bot.getStatus'].schema.output.properties.ok.const, true)
     assert.equal(help[membership].schema.data.additionalProperties, false)
+    assert.ok(help[memberChanged].schema.data.required.includes('userId'))
     assert.equal(help['telegram.media.stream'].pipe, true)
 
     const reader = service.store.create('~', 'user', { name: 'Telegram agent fixture', email: 'telegram-agent@example.test',
@@ -248,6 +253,14 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     service.controller.publish(fake, { event: joinRequest, data: request })
     const joinEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 4)
     assert.deepEqual(joinEvents, [...membershipEvents, request])
+    const memberChange = { chatId: change.chatId, chatType: change.chatType, userId: '42',
+      previousStatus: 'left', status: 'member', occurredAt: sentAt }
+    service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, userId: '43' } })
+    service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, chatId: '-1001234567891' } })
+    assert.throws(() => service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, topicId: 42 } }), /schema/i)
+    service.controller.publish(fake, { event: memberChanged, data: memberChange })
+    const memberEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 5)
+    assert.deepEqual(memberEvents, [...joinEvents, memberChange])
     const answer = { chatId: request.chatId, userId: request.userId, requestId: request.requestId, action: 'approve' }
     await assert.rejects(call(fake, answerJoinRequest, answer, {}, reader), /permission/i)
     await assert.rejects(call(fake, answerJoinRequest, { ...answer, chatId: '-1001234567891' }, {}, subscriber), /permission/i)
