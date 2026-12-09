@@ -98,13 +98,18 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
       "const frame = data => ({ ...data, text: 'scoped text', sentAt, outgoing: false, kind: 'text' })",
       "const sent = { ok: true, message: frame({ chatId: '123', messageId: 7 }) }",
       "const setChatAction = async data => { await writeFile('/tmp/typing-action', data.action); return { ok: true } }",
-      "await withProcessRpc(rpc => runBotProcess({ ...rpc, streamSocket: '/tmp/pappai-telegram/streams.sock', createConnection: () => ({",
+      "await withProcessRpc(rpc => runBotProcess({ ...rpc, streamSocket: '/tmp/pappai-telegram/streams.sock', createConnection: (_status, publish) => ({",
       "  async start() { const packet = await requestSession({ authorizerId: process.env.TELEGRAM_AUTHORIZER_APP_ID, token: process.env.TELEGRAM_BOT_TOKEN });",
       "    if (packet.session !== 'synthetic-session') process.exit(1); this.ready = true },",
       "  stop() {}, status() { return { state: this.ready ? 'ready' : 'connecting' } },",
       "  reauthorize() { process.exit(17) },",
       "  messages: { setChatAction, send: () => sent, edit: () => sent, sendRich: () => sent, editRich: () => sent,",
       "    get: data => ({ ok: true, message: frame(data) }),",
+      "    sendPoll(data, context) { if (!context.appId || !context.callerId) throw Error('missing caller identity');",
+      "      return { ok: true, chatId: data.chatId, topicId: data.topicId, messageId: 7, poll: {",
+      "        id: '12', question: data.question, options: data.options.map((text, i) => ({ id: 'opt' + i, text })),",
+      "        closed: false, anonymous: true } } },",
+      "    async closePoll(data) { await publish('telegram.poll.updated', { ...data, pollId: '12', closed: true }, true); return { ok: true } },",
       "    async sendMedia(data, context) { try {",
       "      const { handle } = await context.request('files.open', { callId: context.callId, path: data.media.source.path, mode: 'read' });",
       "      const content = await new Promise((resolve, reject) => {",
@@ -163,6 +168,32 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
 
     const scoped = { type: 'object', required: ['chatId', 'topicId'],
       properties: { chatId: { const: '123' }, topicId: { const: 42 } } }
+    const readPolls = 'readPolls'
+    const subscriber = await app('Poll subscriber', { manifest: { main: { settings: {
+      cwd: packageRoot,
+      features: { [readPolls]: { type: 'method', version: '1', description: 'Read observed poll events' } },
+      persistent: { reader: { command: 'node', args: ['-e', [
+        "const socket = require('node:net').createConnection(process.env.PAPPAI_PROCESS_SOCKET)",
+        "const events = []",
+        "require('node:readline').createInterface({ input: socket }).on('line', line => {",
+        "  const record = JSON.parse(line)",
+        "  if (record.event) events.push(record.data)",
+        "  if (record.method === 'readPolls') socket.write(JSON.stringify({ id: record.id, result: events }) + '\\n')",
+        "})"
+      ].join('\n')], methods: [readPolls], subscriptions: { polls: { events: 'telegram.poll.updated' } } } }
+    } } } }, [readPackage, { node: fake, events: { 'telegram.poll.updated': scoped },
+      methods: { 'telegram.poll.send': scoped, 'telegram.poll.close': scoped }
+    }])
+    const poll = await call(fake, 'telegram.poll.send', { ...input, question: 'Which?', options: ['A', 'B'] }, {}, subscriber)
+    assert.equal(poll.poll.anonymous, true)
+    assert.deepEqual(poll.poll.options, [{ id: 'opt0', text: 'A' }, { id: 'opt1', text: 'B' }])
+    await assert.rejects(call(fake, 'telegram.poll.close', { ...address, topicId: 43 }, {}, subscriber), /permission/i)
+    assert.deepEqual(await call(fake, 'telegram.poll.close', address, {}, subscriber), { ok: true })
+    await waitFor(() => call(subscriber, readPolls), events => events.some(event => event.closed === true))
+    service.controller.publish(fake, { event: 'telegram.poll.updated', data: { ...address, topicId: 43, pollId: '13', totalVoters: 1 } })
+    service.controller.publish(fake, { event: 'telegram.poll.updated', data: { ...address, pollId: '12', totalVoters: 2 } })
+    const pollEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 2)
+    assert.deepEqual(pollEvents, [{ ...address, pollId: '12', closed: true }, { ...address, pollId: '12', totalVoters: 2 }])
     const store = await app('History', { file: manifestFile('store.json') }, [readPackage, {
       node: fake, events: { 'telegram.message.created': scoped }, methods: { 'telegram.message.get': scoped }
     }])

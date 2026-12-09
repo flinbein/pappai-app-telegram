@@ -45,6 +45,12 @@ For a send to a topic in a private bot chat, use both `topicId` and `replyToMess
 
 On a pappai controller that returns `callId` in `pappai_call` errors, copy the first failed call's ID into `retryOfCallId` and resend the same input. Keep that first ID if the retry also times out. If the MCP response itself can be lost, set a unique `idempotencyKey` before the first attempt and keep it for all retries. A send accepts one of the two fields. Use a fresh call or key for a new message or dice roll. Telegram controls the deduplication window. An `outcome_unknown` result can mean that Telegram accepted the operation and the message ID is still unconfirmed.
 
+## Polls
+
+Use `telegram.poll.send` with a question and 2–12 distinct options. It sends a single-choice poll, anonymous by default. Use `topicId` and, for private bot topics, `replyToMessageId`. The result includes the message address and an ID for each option. For uncertain sends, use the same retry key as for ordinary messages.
+
+Use `telegram.poll.close` with the returned message address. Grant closing separately from sending. To follow the results, subscribe to `telegram.poll.updated` with an event permit for the same chat and topic. Updates can omit fields and individual options. Match `results[].optionId` to the option IDs returned when sending. Update events carry aggregate counts and never identify voters. The bot keeps a private cache of up to 4,096 poll addresses across restarts for updates without an address.
+
 ## Files and streams
 
 - Call `telegram.media.download` with `{chatId,messageId,topicId?,attachmentId?,destinationPath}` and delegate `create` or `write` for the exact destination. The APP reports `bytesWritten` after the copy completes.

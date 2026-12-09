@@ -16,6 +16,318 @@
     "settings": {
       "queue": { "slots": 4 },
       "features": {
+        "telegram.poll": {
+          "type": "document",
+          "version": "1",
+          "description": "Send and close ordinary polls.",
+          "doc": "Use telegram.poll.send to create a single-choice poll and telegram.poll.close to close a poll sent by this bot. Subscribe to telegram.poll.updated for aggregate results and closed state. Grant each capability separately for the intended chat and topic."
+        },
+        "telegram.poll.send": {
+          "type": "method",
+          "version": "1",
+          "description": "Send an ordinary single-choice poll.",
+          "doc": "Supply a chatId, a question and 2–12 distinct options. Polls are anonymous by default. Set anonymous to false for an ordinary non-anonymous poll where Telegram permits it. Use replyToMessageId to reply in a thread, especially in private bot topics, and topicId when required by the permit. Keep the returned messageId for closing and the option IDs for reading aggregate updates. Use the same idempotencyKey or retryOfCallId for an uncertain retry.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "replyToMessageId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 12,
+                  "uniqueItems": true
+                },
+                "anonymous": {
+                  "type": "boolean"
+                },
+                "retryOfCallId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "idempotencyKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              },
+              "required": [
+                "chatId",
+                "question",
+                "options"
+              ],
+              "additionalProperties": false
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "topicId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "messageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "poll": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]{0,18}$"
+                        },
+                        "question": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,43}$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 2,
+                          "maxItems": 12
+                        },
+                        "closed": {
+                          "type": "boolean"
+                        },
+                        "anonymous": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "question",
+                        "options",
+                        "closed",
+                        "anonymous"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "chatId",
+                    "messageId",
+                    "poll"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.poll.close": {
+          "type": "method",
+          "version": "1",
+          "description": "Close an ordinary poll sent by this bot.",
+          "doc": "Supply chatId and messageId. Include topicId when the poll is in a permit scoped to a topic. The bot verifies the actual message and its topic before changing the poll. Closing an already closed poll succeeds.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "messageId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "chatId",
+                "messageId"
+              ],
+              "additionalProperties": false
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.poll.updated": {
+          "type": "event",
+          "version": "1",
+          "description": "Aggregate results or state of an ordinary poll changed.",
+          "doc": "The event contains the verified message address and the poll ID. Match results[].optionId with the IDs from telegram.poll.send. Fields and individual options may be absent from an update. Preserve known values for omitted fields and merge counts by option ID. The event never includes voter identities. The bot only publishes updates with a confirmed message address. Its private cache retains up to 4096 poll addresses for Telegram updates without a message address.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "messageId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "pollId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,18}$"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "totalVoters": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "optionId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,43}$"
+                      },
+                      "voters": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "optionId",
+                      "voters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "chatId",
+                "messageId",
+                "pollId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
         "telegram": {
           "type": "document",
           "version": "1",
@@ -6231,6 +6543,8 @@
           },
           "autorun": true,
           "methods": [
+            "telegram.poll.send",
+            "telegram.poll.close",
             "telegram.bot.getStatus",
             "telegram.bot.reauthorize",
             "telegram.message.pin",

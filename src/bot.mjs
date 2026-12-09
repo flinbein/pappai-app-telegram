@@ -5,6 +5,7 @@ import { createSessionStore } from './bootstrap.mjs'
 import { createBotConnection } from './bot-session.mjs'
 import { requestSession, runBotProcess } from './pappai.mjs'
 import { connectBot } from './telegram.mjs'
+import { createPollAddressStore } from './polls.mjs'
 import { createMessagePublisher } from './messages.mjs'
 
 const authorizerId = process.env.TELEGRAM_AUTHORIZER_APP_ID
@@ -18,10 +19,17 @@ try {
     streamSocket: botStreamSocket,
     createConnection(onStatus, publish) {
       const publishMessage = createMessagePublisher(publish)
+      let pollState
       return createBotConnection({
         store: createSessionStore(privateDirectory),
         requestSession: () => requestSession({ authorizerId, token }),
-        connect: packet => connectBot(packet, { publishMessage, publish, updateDirectory: privateDirectory }),
+        async connect(packet) {
+          // Reauthorization briefly overlaps two clients. Both use the same address registry.
+          if (pollState?.botId !== packet.botId) {
+            pollState = { botId: packet.botId, addresses: await createPollAddressStore(privateDirectory, packet.botId) }
+          }
+          return connectBot(packet, { publishMessage, publish, updateDirectory: privateDirectory, pollAddresses: pollState.addresses })
+        },
         onStatus
       })
     }

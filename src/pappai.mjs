@@ -35,11 +35,13 @@ const methods = new Map([
     'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward', 'pin', 'unpin', 'unpinAll', 'setReaction']
     .map(name => [prefix + name, name]),
   ['telegram.callback.answer', 'answerCallback'],
+  ['telegram.poll.send', 'sendPoll'],
+  ['telegram.poll.close', 'closePoll'],
   ['telegram.chat.get', 'getChat'],
   ['telegram.topic.get', 'getTopic'],
   ['telegram.chat.setAction', 'setChatAction']
 ])
-const sends = new Set(['send', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward'])
+const sends = new Set(['send', 'sendDice', 'sendPoll', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward'])
 const notReady = { ok: false, code: 'not_ready' }
 
 export async function runBotProcess({ input, output, createConnection, streamSocket }) {

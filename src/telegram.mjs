@@ -8,6 +8,7 @@ import { createChatMethods } from './chats.mjs'
 import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
+import { createPollAddressStore, createPollMethods } from './polls.mjs'
 import { startRecoveringUpdates } from './update-recovery.mjs'
 
 class QuietPlatform extends NodePlatform {
@@ -72,7 +73,7 @@ export function createTelegramClient({ apiId, apiHash = '', usePfs, disableUpdat
 }
 
 export async function connectBot(packet, { onUpdate, publishMessage = () => {}, publish = () => {}, receiveUpdates = true,
-  updateDirectory } = {}) {
+  updateDirectory, pollAddresses } = {}) {
   const recover = receiveUpdates && Boolean(updateDirectory)
   const client = createTelegramClient({ apiId: packet.apiId, usePfs: true, disableUpdates: !receiveUpdates, catchUp: recover })
   // The process checks authorization explicitly and keeps SDK diagnostics out of its output.
@@ -101,11 +102,14 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     })
     const pins = createPinMethods(client, { ...messages, emit: publish })
     const reactions = createReactionMethods(client, { resolveMessage: messages.resolveMessage, emit: publish })
+    const addresses = pollAddresses ?? await createPollAddressStore(updateDirectory, packet.botId)
+    const polls = createPollMethods(client, { ...messages, addresses, emit: publish, publish: publishMessage })
     const rawUpdateHandlers = new Map([
       ['updatePinnedMessages', pins.handleUpdate],
       ['updatePinnedChannelMessages', pins.handleUpdate],
       ['updateBotMessageReaction', reactions.handleUpdate],
-      ['updateBotMessageReactions', reactions.handleUpdate]
+      ['updateBotMessageReactions', reactions.handleUpdate],
+      ['updateMessagePoll', polls.handleUpdate]
     ])
     if (!recover) {
       client.onUpdate.add(update => { void messages.handleUpdate(update).catch(() => {}) })
@@ -125,6 +129,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
       messages: {
         ...messages, ...outgoing, ...createChatMethods(client), ...createTransferMethods(client, messages),
         pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
+        sendPoll: polls.sendPoll, closePoll: polls.closePoll,
         media: createMediaMethods(client, messages.find)
       },
       verify,
