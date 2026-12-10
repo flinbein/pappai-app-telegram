@@ -216,3 +216,9 @@ test('a failed update publication can be replayed', async () => {
   await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }))
   assert.equal(events.length, 1)
 })
+
+test('an edit of General without a reply header refers to topic 1', async () => {
+  const { events, methods } = setup(() => assert.fail())
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }, { replyTo: undefined }))
+  assert.deepEqual(events.map(([, data]) => [data.topicId, data.action]), [[1, 'closed']])
+})

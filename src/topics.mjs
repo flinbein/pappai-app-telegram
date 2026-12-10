@@ -22,7 +22,8 @@ function serviceTopic(raw) {
   const reply = raw.replyTo?._ === 'messageReplyHeader' ? raw.replyTo : undefined
   if (raw.peerId?._ === 'peerUser') return reply?.forumTopic === true ? reply.replyToTopId : undefined
   if (raw.action?._ === 'messageActionTopicCreate') return raw.id
-  return reply?.replyToTopId ?? reply?.replyToMsgId
+  // Edits of General carry no reply header.
+  return reply?.replyToTopId ?? reply?.replyToMsgId ?? 1
 }
 
 export function topicChange(raw) {
