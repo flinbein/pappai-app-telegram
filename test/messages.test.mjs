@@ -88,6 +88,15 @@ test('get and reply reject another topic or a different chat before returning co
   assert.equal(result.message.text, 'Hello')
 })
 
+test('a hidden Telegram edit such as a reaction is not reported as an edit', async () => {
+  const hidden = make({ editDate: 1760000300, editHide: true })
+  const { methods, events } = fixture([hidden])
+  await methods.handleUpdate({ name: 'edit_message', data: hidden })
+  assert.deepEqual(events, [])
+  const result = await methods.get({ chatId, topicId: 1, messageId: 501 })
+  assert.ok(!('editedAt' in result.message))
+})
+
 test('replies keep the destination topic and a fresh topic send validates its root', async () => {
   const root = make({ _: 'messageService', id: 42, action: { _: 'messageActionTopicCreate' } })
   const ordinary = make({ id: 43, replyTo: header(490, 42) })

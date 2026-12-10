@@ -62,6 +62,15 @@ test('supergroup events distinguish promotion, restriction, ban and unban', asyn
   ])
 })
 
+test('a banned-participant entry without any restriction counts as a member', async () => {
+  const events = []
+  const handle = createMembershipHandler(String(botId), (...event) => events.push(event))
+  const update = { _: 'updateChannelParticipant', channelId, date, actorId: 99, userId: botId }
+  const unrestricted = { ...restricted, bannedRights: { _: 'chatBannedRights', untilDate: 0 } }
+  await handle(typed({ ...update, prevParticipant: restricted, newParticipant: unrestricted }, supergroup))
+  assert.deepEqual(events, [published('-1001234567890', 'supergroup', 'restricted', 'member')])
+})
+
 test('ignores unsupported chats, contradictory identities and unchanged status', async () => {
   const handle = createMembershipHandler(String(botId), () => assert.fail('Unexpected membership event'))
   const update = { _: 'updateChannelParticipant', channelId, date, actorId: botId, userId: botId,

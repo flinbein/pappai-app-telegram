@@ -94,7 +94,8 @@ function snapshot(message, includeEntities) {
     messageId: raw.id, sentAt: time.toISOString(), outgoing: Boolean(raw.out), kind,
     hasFiles: isRich ? Boolean(raw.richMessage.photos?.length || raw.richMessage.documents?.length) : fileMedia.has(raw.media?._),
     ...(raw.media?._ === 'messageMediaDice' && typeof raw.media.emoticon === 'string' && { dice: { emoji: raw.media.emoticon, value: raw.media.value } }),
-    ...(raw.editDate && { editedAt: new Date(raw.editDate * 1000).toISOString() }),
+    // Telegram moves editDate for hidden edits such as reactions and flags them with editHide.
+    ...(raw.editDate && !raw.editHide && { editedAt: new Date(raw.editDate * 1000).toISOString() }),
     ...(sender && { sender: { type: raw.fromId._ === 'peerUser' ? 'user' : 'chat', id: sender } }),
     ...(reply?._ === 'messageReplyHeader' && identifier(reply.replyToMsgId) &&
       (!reply.replyToPeerId || peerId(reply.replyToPeerId) === chatId) && { replyToMessageId: reply.replyToMsgId }),
@@ -366,7 +367,7 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
     find, findMany, prepareSend, prepareEdit, resolveMessage, completeSend, completeEdit, randomId,
     async handleUpdate({ name, data }) {
       if (name === 'new_message' && !data.isScheduled) return publish(data, 'telegram')
-      if (name === 'edit_message' && !data.isScheduled) return publish(data, 'telegram', edited)
+      if (name === 'edit_message' && !data.isScheduled && !data.raw?.editHide) return publish(data, 'telegram', edited)
       if (name === 'callback_query') return recordCallback(data)
       if (name === 'delete_message') {
         const chatId = data.channelId == null ? undefined : String(data.channelId)

@@ -20,7 +20,11 @@ function participantStatus(participant, group, userId, isSelf) {
     if (participant._ === 'channelParticipantLeft') return 'left'
     if (participant.bannedRights?._ !== 'chatBannedRights') return
     if (participant.bannedRights.viewMessages === true) return 'banned'
-    return participant.left === true ? 'left' : 'restricted'
+    if (participant.left === true) return 'left'
+    // An entry with no denied right carries no restriction.
+    const denied = Object.entries(participant.bannedRights).some(([name, value]) =>
+      name !== '_' && name !== 'untilDate' && value === true)
+    return denied ? 'restricted' : 'member'
   }
   if (participant?.userId !== userId) return
   if (!isSelf && (participant._ === 'channelParticipantSelf' ||
