@@ -5,7 +5,7 @@ import { peerId } from './messages.mjs'
 const validId = (value, limit) => Number.isSafeInteger(value) && value > 0 && value <= limit
 export const validTelegramUserId = value => validId(value, 0xff_ffff_ffff)
 
-function telegramUpdateChat(update) {
+export function telegramUpdateChat(update) {
   try { return update.chat.raw } catch { return }
 }
 

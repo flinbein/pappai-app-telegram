@@ -140,3 +140,22 @@ function memberEvent(chatId, chatType, userId, previousStatus, status) {
     occurredAt: new Date(date * 1000).toISOString()
   }, true]
 }
+
+test('restrictions equal to the chat defaults count as membership', async () => {
+  const events = []
+  const userId = 99
+  const handle = createMembershipHandler(String(botId), (...event) => events.push(event))
+  const defaults = { _: 'chatBannedRights', editRank: true, pinMessages: false, untilDate: 2147483647 }
+  const chat = { ...supergroup, defaultBannedRights: defaults }
+  const peer = { _: 'peerUser', userId }
+  const entry = rights => ({ _: 'channelParticipantBanned', peer, left: false, bannedRights: { _: 'chatBannedRights', ...rights } })
+  const update = { _: 'updateChannelParticipant', channelId, date, actorId: botId, userId }
+  await handle(typed({ ...update, prevParticipant: { _: 'channelParticipant', userId },
+    newParticipant: entry({ editRank: true, pinMessages: true }) }, chat))
+  await handle(typed({ ...update, prevParticipant: entry({ editRank: true, pinMessages: true }),
+    newParticipant: entry({ editRank: true, pinMessages: false }) }, chat))
+  assert.deepEqual(events, [
+    memberEvent('-1001234567890', 'supergroup', userId, 'member', 'restricted'),
+    memberEvent('-1001234567890', 'supergroup', userId, 'restricted', 'member')
+  ])
+})
