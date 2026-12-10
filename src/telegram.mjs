@@ -5,6 +5,7 @@ import { createMessageMethods, formatText, inlineButtons, telegramFailure } from
 import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
 import { createChatMethods } from './chats.mjs'
+import { createTopicMethods } from './topics.mjs'
 import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
@@ -108,6 +109,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const polls = createPollMethods(client, { ...messages, addresses, emit: publish, publish: publishMessage })
     const membership = createMembershipHandler(String(bot.id), publish, id => client.storage.peers.getCompleteById(id))
     const joinRequests = createJoinRequestMethods(client, publish)
+    const topics = createTopicMethods(client, { botId: String(bot.id), emit: publish })
     const handleUpdate = update => {
       if (update.name === 'chat_member') return membership(update.data)
       if (update.name === 'bot_chat_join_request') return joinRequests.handleUpdate(update.data)
@@ -136,7 +138,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     return {
       bot,
       messages: {
-        ...messages, ...outgoing, ...createChatMethods(client), ...createTransferMethods(client, messages),
+        ...messages, ...outgoing, ...createChatMethods(client), ...topics, ...createTransferMethods(client, messages),
         pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
         sendPoll: polls.sendPoll, closePoll: polls.closePoll,
         answerJoinRequest: joinRequests.answerJoinRequest,

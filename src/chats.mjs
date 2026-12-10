@@ -27,17 +27,6 @@ export function createChatMethods(client) {
         return telegramFailure(error, 'peer_unavailable')
       }
     },
-    async getTopic(address) {
-      const chat = parseChatId(address?.chatId)
-      if (chat === undefined || !identifier(address.topicId)) return fail('invalid_input')
-      try {
-        const topic = await findTopic(chat, address.topicId)
-        if (typeof topic?.title !== 'string' || !topic.title) return fail('topic_unavailable')
-        return { ok: true, chatId: address.chatId, topicId: address.topicId, title: topic.title }
-      } catch (error) {
-        return topicFailure(error)
-      }
-    },
     async setChatAction(address) {
       const chat = parseChatId(address?.chatId)
       if (chat === undefined || !['typing', 'cancel'].includes(address.action) ||

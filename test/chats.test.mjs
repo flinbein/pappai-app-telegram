@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createChatMethods } from '../src/chats.mjs'
 import { createTelegramClient } from '../src/telegram.mjs'
 
-test('chat names come from the requested peer and topic names come from its forum', async () => {
+test('chat names come from the requested peer', async () => {
   const calls = []
   const api = {
     async getPeer(chatId) {
@@ -17,11 +17,7 @@ test('chat names come from the requested peer and topic names come from its foru
   }
   const methods = createChatMethods(api)
   assert.deepEqual(await methods.getChat({ chatId: '42' }), { ok: true, chatId: '42', title: 'Private chat' })
-  assert.deepEqual(await methods.getTopic({ chatId: '42', topicId: 7 }),
-    { ok: true, chatId: '42', topicId: 7, title: 'Release notes' })
-  assert.deepEqual(await methods.getTopic({ chatId: '42', topicId: 8 }), { ok: false, code: 'topic_unavailable' })
-  assert.deepEqual(await methods.getTopic({ chatId: '042', topicId: 7 }), { ok: false, code: 'invalid_input' })
-  assert.deepEqual(calls, [['peer', 42], ['topic', 42, 7], ['topic', 42, 8]])
+  assert.deepEqual(calls, [['peer', 42]])
 })
 
 test('typing refuses an unconfirmed topic and forwards a verified topic with each action', async () => {
