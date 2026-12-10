@@ -41,3 +41,37 @@ test('all help entries report the package version', () => {
     for (const [name, feature] of Object.entries(features)) assert.equal(feature.version, version, filename + ' ' + name)
   }
 })
+
+test('every schema compiles under the controller strict JSON Schema settings', async () => {
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js')
+  const { default: addFormats } = await import('ajv-formats')
+  // Mirrors pappai src/policy-schema.ts.
+  const ajv = new Ajv2020({ strict: true, addUsedSchema: false, ownProperties: true })
+  addFormats(ajv)
+  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json', 'examples/typing/manifest.json']) {
+    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
+    for (const [name, feature] of Object.entries(features)) {
+      for (const [part, schema] of Object.entries(feature.schema ?? {})) {
+        assert.doesNotThrow(() => ajv.compile(schema), filename + ' ' + name + ' ' + part)
+        ajv.removeSchema(schema)
+      }
+    }
+  }
+})
+
+test('topic edit and invite schemas reject empty edits and limited join-request links', async () => {
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js')
+  const { default: addFormats } = await import('ajv-formats')
+  const ajv = new Ajv2020({ strict: true, ownProperties: true })
+  addFormats(ajv)
+  const { features } = JSON.parse(readFileSync(new URL('../bot.json', import.meta.url))).main.settings
+  const edit = ajv.compile(features['telegram.topic.edit'].schema.input)
+  const invite = ajv.compile(features['telegram.invite.create'].schema.input)
+  const chatId = '-1001234567890'
+  assert.equal(edit({ chatId, topicId: 5 }), false)
+  assert.equal(edit({ chatId, topicId: 5, title: 'New' }), true)
+  assert.equal(edit({ chatId, topicId: 5, iconEmojiId: null }), true)
+  assert.equal(invite({ chatId, usageLimit: 5, requestNeeded: true }), false)
+  assert.equal(invite({ chatId, usageLimit: 5, requestNeeded: false }), true)
+  assert.equal(invite({ chatId, requestNeeded: true }), true)
+})

@@ -7192,11 +7192,17 @@
               ],
               "anyOf": [
                 {
+                  "properties": {
+                    "title": true
+                  },
                   "required": [
                     "title"
                   ]
                 },
                 {
+                  "properties": {
+                    "iconEmojiId": true
+                  },
                   "required": [
                     "iconEmojiId"
                   ]
@@ -7527,15 +7533,16 @@
                 "chatId"
               ],
               "not": {
-                "required": [
-                  "usageLimit",
-                  "requestNeeded"
-                ],
                 "properties": {
+                  "usageLimit": true,
                   "requestNeeded": {
                     "const": true
                   }
-                }
+                },
+                "required": [
+                  "usageLimit",
+                  "requestNeeded"
+                ]
               }
             },
             "output": {
