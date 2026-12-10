@@ -14,7 +14,9 @@
       }
     },
     "settings": {
-      "queue": { "slots": 4 },
+      "queue": {
+        "slots": 4
+      },
       "features": {
         "telegram.bot.membershipChanged": {
           "type": "event",
@@ -85,14 +87,53 @@
             "data": {
               "type": "object",
               "properties": {
-                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
-                "chatType": { "enum": ["group", "supergroup"] },
-                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
-                "previousStatus": { "enum": ["left", "member", "administrator", "owner", "restricted", "banned"] },
-                "status": { "enum": ["left", "member", "administrator", "owner", "restricted", "banned"] },
-                "occurredAt": { "type": "string", "format": "date-time" }
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-[1-9][0-9]{0,15}$"
+                },
+                "chatType": {
+                  "enum": [
+                    "group",
+                    "supergroup"
+                  ]
+                },
+                "userId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "previousStatus": {
+                  "enum": [
+                    "left",
+                    "member",
+                    "administrator",
+                    "owner",
+                    "restricted",
+                    "banned"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "left",
+                    "member",
+                    "administrator",
+                    "owner",
+                    "restricted",
+                    "banned"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
               },
-              "required": ["chatId", "chatType", "userId", "previousStatus", "status", "occurredAt"],
+              "required": [
+                "chatId",
+                "chatType",
+                "userId",
+                "previousStatus",
+                "status",
+                "occurredAt"
+              ],
               "additionalProperties": false
             }
           }
@@ -112,17 +153,46 @@
             "data": {
               "type": "object",
               "properties": {
-                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
-                "chatType": { "enum": ["group", "supergroup"] },
-                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
-                "requestedAt": { "type": "string", "format": "date-time" },
-                "requestId": { "type": "string", "format": "uuid" },
-                "expiresAt": { "type": "string", "format": "date-time" }
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-[1-9][0-9]{0,15}$"
+                },
+                "chatType": {
+                  "enum": [
+                    "group",
+                    "supergroup"
+                  ]
+                },
+                "userId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "requestedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
               },
-              "required": ["chatId", "chatType", "userId", "requestedAt"],
+              "required": [
+                "chatId",
+                "chatType",
+                "userId",
+                "requestedAt"
+              ],
               "dependencies": {
-                "requestId": ["expiresAt"],
-                "expiresAt": ["requestId"]
+                "requestId": [
+                  "expiresAt"
+                ],
+                "expiresAt": [
+                  "requestId"
+                ]
               },
               "additionalProperties": false
             }
@@ -137,30 +207,66 @@
             "input": {
               "type": "object",
               "properties": {
-                "chatId": { "type": "string", "pattern": "^-[1-9][0-9]{0,15}$" },
-                "userId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
-                "requestId": { "type": "string", "format": "uuid" },
-                "action": { "enum": ["approve", "decline"] }
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-[1-9][0-9]{0,15}$"
+                },
+                "userId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "action": {
+                  "enum": [
+                    "approve",
+                    "decline"
+                  ]
+                }
               },
-              "required": ["chatId", "userId", "requestId", "action"],
+              "required": [
+                "chatId",
+                "userId",
+                "requestId",
+                "action"
+              ],
               "additionalProperties": false
             },
             "output": {
               "oneOf": [
                 {
                   "type": "object",
-                  "properties": { "ok": { "const": true } },
-                  "required": ["ok"],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
                   "additionalProperties": false
                 },
                 {
                   "type": "object",
                   "properties": {
-                    "ok": { "const": false },
-                    "code": { "type": "string" },
-                    "retryAfterSeconds": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
                   },
-                  "required": ["ok", "code"],
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -177,7 +283,7 @@
           "type": "document",
           "version": "1",
           "description": "Interpret Telegram method results and recover from failures.",
-          "doc": "For ordinary methods read the returned ok field and code when ok is false. MCP transports may mark a domain failure as a tool error and include its code in structuredContent or the JSON body. pappai can also reject a call before Telegram receives it. With not_ready, read telegram.bot.getStatus. invalid_input means correct the request using the method schema. With message_unavailable, peer_unavailable or topic_unavailable, recheck the actual address and permits. telegram_forbidden means Telegram denied the operation; pappai permission denials are checked separately. Respect retryAfterSeconds when present. For outcome_unknown after sending, preserve the operation identity as described in telegram.message.retries. For partial_transfer, use the confirmed message addresses in the result. Inspect the specific method output schema for its result shape."
+          "doc": "For ordinary methods read the returned ok field and code when ok is false. MCP transports may mark a domain failure as a tool error and include its code in structuredContent or the JSON body. pappai can also reject a call before Telegram receives it. With not_ready, read telegram.bot.getStatus. invalid_input means correct the request using the method schema. With message_unavailable, peer_unavailable or topic_unavailable, recheck the actual address and permits. topic_deleted means Telegram reports no live topic with that ID. telegram_forbidden means Telegram denied the operation; pappai permission denials are checked separately. Respect retryAfterSeconds when present. For outcome_unknown after sending, preserve the operation identity as described in telegram.message.retries. For partial_transfer, use the confirmed message addresses in the result. Inspect the specific method output schema for its result shape."
         },
         "telegram.poll": {
           "type": "document",
@@ -2167,27 +2273,81 @@
           "schema": {
             "input": {
               "type": "object",
-              "required": ["chatId", "messageId", "callbacks"],
+              "required": [
+                "chatId",
+                "messageId",
+                "callbacks"
+              ],
               "additionalProperties": false,
               "properties": {
-                "chatId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
-                "topicId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
-                "messageId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "messageId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
                 "callbacks": {
-                  "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true,
-                  "items": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The original callback data, up to 64 bytes in UTF-8." }
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The original callback data, up to 64 bytes in UTF-8."
+                  }
                 }
               }
             },
             "output": {
               "oneOf": [
-                { "type": "object", "required": ["ok"], "additionalProperties": false, "properties": { "ok": { "const": true } } },
                 {
-                  "type": "object", "required": ["ok", "code"], "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false,
                   "properties": {
-                    "ok": { "const": false },
-                    "code": { "enum": ["invalid_input", "not_ready", "peer_unavailable", "message_unavailable", "telegram_forbidden", "rate_limited", "outcome_unknown"] },
-                    "retryAfterSeconds": { "type": "integer", "minimum": 1 }
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "enum": [
+                        "invalid_input",
+                        "not_ready",
+                        "peer_unavailable",
+                        "message_unavailable",
+                        "telegram_forbidden",
+                        "rate_limited",
+                        "outcome_unknown"
+                      ]
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
                   }
                 }
               ]
@@ -2959,8 +3119,13 @@
                   "minLength": 1,
                   "maxLength": 36
                 },
-                "queryKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-                "matchesButton": { "type": "boolean" },
+                "queryKey": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "matchesButton": {
+                  "type": "boolean"
+                },
                 "userId": {
                   "type": "string",
                   "pattern": "^[1-9][0-9]{0,15}$"
@@ -5122,7 +5287,6 @@
             }
           }
         },
-
         "telegram.message.editRich": {
           "type": "method",
           "version": "1",
@@ -5558,7 +5722,6 @@
             }
           }
         },
-
         "telegram.message.sendStream": {
           "type": "method",
           "version": "1",
@@ -6602,7 +6765,6 @@
             }
           }
         },
-
         "telegram.message.editRichStream": {
           "type": "method",
           "version": "1",
@@ -6636,12 +6798,11 @@
             }
           }
         },
-
         "telegram.chat": {
           "type": "document",
           "version": "1",
           "description": "Read Telegram chat names and set chat actions.",
-          "doc": "Use a decimal string for chatId. Use telegram.chat.get to read the current name of the chat and telegram.topic.get to look up a forum topic title. For telegram.chat.setAction in a known forum topic, also supply its topicId."
+          "doc": "Use a decimal string for chatId. Use telegram.chat.get to read the current name of the chat and telegram.topic.get to look up a forum topic title. Topic management is described in telegram.topic. For telegram.chat.setAction in a known forum topic, also supply its topicId."
         },
         "telegram.chat.get": {
           "type": "method",
@@ -6784,14 +6945,14 @@
         "telegram.topic": {
           "type": "document",
           "version": "1",
-          "description": "Read metadata for a known Telegram forum topic.",
-          "doc": "A topic is scoped to its forum chat. Supply a decimal string chatId and a numeric topicId for a lookup. In a forum, topicId 1 is General."
+          "description": "Create, change, read and follow Telegram forum topics.",
+          "doc": "A topic is scoped to its forum chat. Supply a decimal string chatId and a numeric topicId. In a forum supergroup, topicId 1 is General; it cannot be renamed or deleted.\n\nTopics exist in forum supergroups and in private chats with a bot that has Threaded Mode enabled in @BotFather. The bot cannot create a group or turn topics on in it: a person creates the forum and adds the bot as an admin with the manageTopics right, and inviteUsers for invite links.\n\nUse telegram.topic.create, telegram.topic.edit and telegram.topic.delete in both kinds of chat. telegram.topic.close and telegram.topic.reopen work only in groups: private bot topics have no closed state.\n\nSubscribe to telegram.topic.changed for creation, renaming, closing and reopening. Telegram sends no topic deletion event. In a group, a deleted topic appears as telegram.message.deleted for the message whose messageId equals the topicId. In a private chat the bot receives nothing when the user deletes a topic; call telegram.topic.get and treat topic_deleted as deletion. The bot APP does not store topics or poll them: the agent or an automation script that owns the topic decides when to check it, for example before each reply or on a timer.\n\nUsers can create and delete topics in a private bot chat only when \"Disallow users to create new threads\" is off in @BotFather. With that option on, a user who deletes a topic only hides it locally and it stays alive for the bot."
         },
         "telegram.topic.get": {
           "type": "method",
           "version": "1",
-          "description": "Read the current title of a Telegram forum topic by chat and topic ID.",
-          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. Grant the method for this chat and topic. The bot reads the current title from Telegram. A missing, deleted or unsupported topic may return topic_unavailable.",
+          "description": "Read the current title, closed state and icon of a forum topic by chat and topic ID.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. Grant the method for this chat and topic. The result includes closed, iconColor and iconEmojiId when set. topic_deleted means Telegram has no live topic with this ID: the topic was deleted, or the ID never belonged to a topic. Other failures return topic_unavailable.",
           "schema": {
             "input": {
               "type": "object",
@@ -6833,13 +6994,587 @@
                     "title": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "iconColor": {
+                      "type": "integer"
+                    },
+                    "iconEmojiId": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
                     }
                   },
                   "required": [
                     "ok",
                     "chatId",
                     "topicId",
+                    "title",
+                    "closed"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.create": {
+          "type": "method",
+          "version": "1",
+          "description": "Create a forum topic in a group or a private bot chat.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"title\":\"Release 1.2\",\"idempotencyKey\":\"topic-release-1.2\"} in data. iconColor accepts one of the Telegram creation colors and cannot be changed later; iconEmojiId is a custom emoji ID. Keep the returned topicId. In a private bot chat, reply into the new topic with topicId and replyToMessageId set to the returned messageId. Use the same idempotencyKey or retryOfCallId for an uncertain retry, as described in telegram.message.retries. The bot needs the manageTopics admin right in a group.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "iconColor": {
+                  "enum": [
+                    7322096,
+                    16766590,
+                    13338331,
+                    9367192,
+                    16749490,
+                    16478047
+                  ]
+                },
+                "iconEmojiId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "idempotencyKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "retryOfCallId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              },
+              "required": [
+                "chatId",
+                "title"
+              ]
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "topicId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "messageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "chatId",
+                    "topicId",
+                    "messageId",
                     "title"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.edit": {
+          "type": "method",
+          "version": "1",
+          "description": "Rename a forum topic or change its custom emoji icon.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42,\"title\":\"Release 1.3\"} in data. Set iconEmojiId to null to remove the custom emoji; the creation color stays. General (topicId 1) cannot be renamed. A deleted topic returns topic_deleted.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "iconEmojiId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "chatId",
+                "topicId"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "title"
+                  ]
+                },
+                {
+                  "required": [
+                    "iconEmojiId"
+                  ]
+                }
+              ]
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.close": {
+          "type": "method",
+          "version": "1",
+          "description": "Close a forum topic in a group.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. Telegram has no closed state for topics in private bot chats, so a private chat returns telegram_forbidden. Closing an already closed topic succeeds.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "chatId",
+                "topicId"
+              ]
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.reopen": {
+          "type": "method",
+          "version": "1",
+          "description": "Reopen a closed forum topic in a group.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. A private chat returns telegram_forbidden. Reopening an open topic succeeds.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "chatId",
+                "topicId"
+              ]
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.delete": {
+          "type": "method",
+          "version": "1",
+          "description": "Delete a forum topic together with all its messages.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. This removes the whole topic history and cannot be undone, so grant it separately. General cannot be deleted. outcome_unknown after a partial deletion means part of the history may already be gone; repeat the call.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "chatId",
+                "topicId"
+              ]
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "retryAfterSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "telegram.topic.changed": {
+          "type": "event",
+          "version": "1",
+          "description": "A forum topic was created, edited, closed or reopened.",
+          "doc": "Includes chatId, topicId, action and occurredAt. title appears when Telegram reports it, closed for closing and reopening, and userId when a user made the change. The bot publishes changes made through its own methods as well. There is no deletion event: see telegram.topic for how to detect a deleted topic. A topic-filtered subscription should require topicId.",
+          "schema": {
+            "data": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "topicId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "action": {
+                  "enum": [
+                    "created",
+                    "edited",
+                    "closed",
+                    "reopened"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "userId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "chatId",
+                "topicId",
+                "action",
+                "occurredAt"
+              ]
+            }
+          }
+        },
+        "telegram.invite": {
+          "type": "document",
+          "version": "1",
+          "description": "Create invite links to an administered chat.",
+          "doc": "A link lets anyone who has it join or ask to join the chat in Telegram, so telegram.invite.create has its own permit. A permit can require requestNeeded: true so that every join goes through a join request. The bot needs the inviteUsers admin right. Treat the returned link as a secret: do not post it to shared logs. Joins appear as telegram.member.changed and join requests as telegram.joinRequest.received. Revoking and listing links are not supported."
+        },
+        "telegram.invite.create": {
+          "type": "method",
+          "version": "1",
+          "description": "Create an invite link to a group or channel administered by the bot.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"title\":\"Workshop\",\"expiresAt\":\"2027-01-15T18:00:00Z\",\"usageLimit\":20} in data. Set requestNeeded to true to approve each join through a join request; Telegram does not combine it with usageLimit. expiresAt must be in the future.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "chatId": {
+                  "type": "string",
+                  "pattern": "^-?[1-9][0-9]{0,15}$"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "usageLimit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 99999
+                },
+                "requestNeeded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "chatId"
+              ],
+              "not": {
+                "required": [
+                  "usageLimit",
+                  "requestNeeded"
+                ],
+                "properties": {
+                  "requestNeeded": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            "output": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "link": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "usageLimit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "requestNeeded": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "chatId",
+                    "link",
+                    "requestNeeded"
                   ]
                 },
                 {
@@ -6913,7 +7648,13 @@
             "telegram.message.copy",
             "telegram.chat.get",
             "telegram.chat.setAction",
-            "telegram.topic.get"
+            "telegram.topic.get",
+            "telegram.topic.create",
+            "telegram.topic.edit",
+            "telegram.topic.close",
+            "telegram.topic.reopen",
+            "telegram.topic.delete",
+            "telegram.invite.create"
           ]
         }
       },

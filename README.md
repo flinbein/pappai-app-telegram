@@ -78,7 +78,10 @@ Use `approve` or `decline`. The ID is valid for one answer attempt, and a newer 
 
 ## Chat
 
-- `telegram.chat.get` reads the current chat title or the display name of a private-chat peer. `telegram.topic.get` reads the current title of a known topic using `chatId` and `topicId`.
+- `telegram.chat.get` reads the current chat title or the display name of a private-chat peer. `telegram.topic.get` reads the title, closed state and icon of a known topic using `chatId` and `topicId`. It returns `topic_deleted` when Telegram has no live topic with that ID.
+- `telegram.topic.create`, `telegram.topic.edit` and `telegram.topic.delete` manage topics in forum supergroups and in private chats with a bot that has Threaded Mode enabled. `telegram.topic.close` and `telegram.topic.reopen` work only in groups. The bot needs the `manageTopics` admin right in a group. A person creates the forum group; a bot cannot create one. Grant deletion separately: it removes the whole topic history.
+- Subscribe to `telegram.topic.changed` for topic creation, edits, closing and reopening. Telegram sends no deletion event. In a group, the deletion appears as `telegram.message.deleted` for the message whose ID equals the topic ID. In a private chat, the agent or an automation script checks `telegram.topic.get` for `topic_deleted`; the bot APP does not store or poll topics. Users can really delete private bot topics only when "Disallow users to create new threads" is off in @BotFather.
+- `telegram.invite.create` creates an invite link with an optional title, expiry, usage limit or join-request requirement. The bot needs the `inviteUsers` admin right. Grant it separately and treat the link as a secret.
 - `telegram.chat.setAction` shows the short-lived typing indicator with `action: "typing"` or clears it with `action: "cancel"`. See the [agent status example](examples/typing/README.md) for a process that keeps the indicator visible while an agent is working.
 - `telegram.message.get` reads a message by chat and message ID. It also lists available attachments with their `attachmentId`.
 - `telegram.message.send` sends text, formatting and inline buttons. `telegram.message.edit` edits the bot's own text or keyboard. Set `buttons: []` to clear the keyboard.
