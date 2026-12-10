@@ -2159,6 +2159,41 @@
             }
           }
         },
+        "telegram.message.disableCallbacks": {
+          "type": "method",
+          "version": "1",
+          "description": "Disable matching callback buttons on a message sent by the bot.",
+          "doc": "Supply the exact message address and the original UTF-8 callback values. The method disables matching ordinary and rich buttons and preserves other buttons and message content. A match is optional. This only changes button presentation. The APP that handles callbacks must still reject presses on closed actions.",
+          "schema": {
+            "input": {
+              "type": "object",
+              "required": ["chatId", "messageId", "callbacks"],
+              "additionalProperties": false,
+              "properties": {
+                "chatId": { "type": "string", "pattern": "^-?[1-9][0-9]{0,15}$" },
+                "topicId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                "messageId": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+                "callbacks": {
+                  "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The original callback data, up to 64 bytes in UTF-8." }
+                }
+              }
+            },
+            "output": {
+              "oneOf": [
+                { "type": "object", "required": ["ok"], "additionalProperties": false, "properties": { "ok": { "const": true } } },
+                {
+                  "type": "object", "required": ["ok", "code"], "additionalProperties": false,
+                  "properties": {
+                    "ok": { "const": false },
+                    "code": { "enum": ["invalid_input", "not_ready", "peer_unavailable", "message_unavailable", "telegram_forbidden", "rate_limited", "outcome_unknown"] },
+                    "retryAfterSeconds": { "type": "integer", "minimum": 1 }
+                  }
+                }
+              ]
+            }
+          }
+        },
         "telegram.message.edit": {
           "type": "method",
           "version": "1",
@@ -2899,7 +2934,7 @@
           "type": "event",
           "version": "1",
           "description": "A user pressed a callback button on a message in an ordinary Telegram chat.",
-          "doc": "Provides the callback address and userId. Read data for UTF-8 callback data or decode dataBase64 for the original bytes. Use telegram.callback.answer before the callback ID expires.",
+          "doc": "Provides the callback address and userId. Read data for UTF-8 callback data or decode dataBase64 for the original bytes. matchesButton reports whether those bytes match an active callback button in the current bot message. queryKey, when present, stays the same if Telegram redelivers the same query. Use callbackId with telegram.callback.answer before the callback ID expires.",
           "schema": {
             "data": {
               "type": "object",
@@ -2924,6 +2959,8 @@
                   "minLength": 1,
                   "maxLength": 36
                 },
+                "queryKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                "matchesButton": { "type": "boolean" },
                 "userId": {
                   "type": "string",
                   "pattern": "^[1-9][0-9]{0,15}$"
@@ -6861,6 +6898,7 @@
             "telegram.message.get",
             "telegram.message.send",
             "telegram.message.edit",
+            "telegram.message.disableCallbacks",
             "telegram.message.delete",
             "telegram.callback.answer",
             "telegram.message.sendDice",

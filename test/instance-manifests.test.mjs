@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'examples/typing/manifest.json']) {
+for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json', 'examples/typing/manifest.json']) {
   test(filename + ' has exactly one INSTANCE route per declared method', () => {
     const manifest = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url)))
     assert.deepEqual(Object.keys(manifest), ['main'])
@@ -19,7 +19,7 @@ for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'examples/t
 }
 
 test('the agent catalog documents every method and advertises schemas for JSON results and events', () => {
-  for (const filename of ['authorizer.json', 'bot.json', 'store.json']) {
+  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json']) {
     const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
     assert.match(features.telegram.doc, /pappai_help/)
     for (const [name, feature] of Object.entries(features)) {

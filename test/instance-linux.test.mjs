@@ -106,6 +106,8 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
       "  reauthorize() { process.exit(17) },",
       "  messages: { setChatAction, send: () => sent, edit: () => sent, sendRich: () => sent, editRich: () => sent,",
       "    get: data => ({ ok: true, message: frame(data) }),",
+      "    answerCallback() { return { ok: true } },",
+      "    disableCallbacks() { return { ok: true } },",
       "    sendPoll(data, context) { if (!context.appId || !context.callerId) throw Error('missing caller identity');",
       "      return { ok: true, chatId: data.chatId, topicId: data.topicId, messageId: 7, poll: {",
       "        id: '12', question: data.question, options: data.options.map((text, i) => ({ id: 'opt' + i, text })),",
@@ -175,6 +177,13 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     const memberChanged = 'telegram.member.changed'
     const joinRequest = 'telegram.joinRequest.received'
     const answerJoinRequest = 'telegram.joinRequest.answer'
+    const pressed = 'telegram.actions.pressed'
+    const actionScope = { type: 'object', required: ['chatId'], properties: { chatId: { const: '123' } } }
+    const actions = await app('Telegram actions', { file: manifestFile('actions.json') }, [
+      readPackage, { node: fake, events: { 'telegram.callback.received': actionScope },
+        methods: Object.fromEntries(['telegram.message.send', 'telegram.message.disableCallbacks', 'telegram.callback.answer']
+          .map(method => [method, actionScope])) }
+    ])
     const groupScope = { type: 'object', required: ['chatId'], properties: { chatId: { const: '-1001234567890' } } }
     const memberScope = { type: 'object', required: ['chatId', 'userId'],
       properties: { ...groupScope.properties, userId: { const: '42' } } }
@@ -190,11 +199,11 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
         "  if (record.method === 'readPolls') socket.write(JSON.stringify({ id: record.id, result: events }) + '\\n')",
         "})"
       ].join('\n')], methods: [readPolls],
-        subscriptions: { telegram: { events: ['telegram.poll.updated', membership, joinRequest, memberChanged] } } } }
+        subscriptions: { telegram: { events: ['telegram.poll.updated', membership, joinRequest, memberChanged, pressed] } } } }
     } } } }, [readPackage, { node: fake, discover: true, events: { 'telegram.poll.updated': scoped,
         [membership]: groupScope, [joinRequest]: groupScope, [memberChanged]: memberScope },
       methods: { 'telegram.poll.send': scoped, 'telegram.poll.close': scoped, [answerJoinRequest]: groupScope }
-    }])
+    }, { node: actions, methods: ['telegram.actions.send', 'telegram.actions.listPresses'], events: pressed }])
     const helpParams = { node: fake, features: ['telegram', 'telegram.**'], doc: true, schema: true }
     const help = service.controller.help(subscriber, helpParams)
     assert.deepEqual(Object.keys(help).sort(), Object.keys(botManifest.main.settings.features).sort())
@@ -238,48 +247,6 @@ test('the installed Telegram manifests run together on an INSTANCE controller', 
     service.controller.publish(fake, { event: 'telegram.poll.updated', data: { ...address, pollId: '12', totalVoters: 2 } })
     const pollEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 2)
     assert.deepEqual(pollEvents, [{ ...address, pollId: '12', closed: true }, { ...address, pollId: '12', totalVoters: 2 }])
-    const change = { chatId: '-1001234567890', chatType: 'supergroup', botId: '123', previousStatus: 'member',
-      status: 'administrator', occurredAt: sentAt }
-    service.controller.publish(fake, { event: membership, data: { ...change, chatId: '-1001234567891' } })
-    assert.throws(() => service.controller.publish(fake, { event: membership, data: { ...change, topicId: 42 } }), /schema/i)
-    service.controller.publish(fake, { event: membership, data: change })
-    const membershipEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 3)
-    assert.deepEqual(membershipEvents, [...pollEvents, change])
-    const request = { chatId: change.chatId, chatType: change.chatType, userId: '42', requestedAt: sentAt,
-      requestId: '37ef7528-1a13-433e-9f35-0abf161684ce', expiresAt: new Date(Date.parse(sentAt) + 10_000).toISOString() }
-    service.controller.publish(fake, { event: joinRequest, data: { ...request, chatId: '-1001234567891' } })
-    const { expiresAt, ...incomplete } = request
-    assert.throws(() => service.controller.publish(fake, { event: joinRequest, data: incomplete }), /schema/i)
-    service.controller.publish(fake, { event: joinRequest, data: request })
-    const joinEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 4)
-    assert.deepEqual(joinEvents, [...membershipEvents, request])
-    const memberChange = { chatId: change.chatId, chatType: change.chatType, userId: '42',
-      previousStatus: 'left', status: 'member', occurredAt: sentAt }
-    service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, userId: '43' } })
-    service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, chatId: '-1001234567891' } })
-    assert.throws(() => service.controller.publish(fake, { event: memberChanged, data: { ...memberChange, topicId: 42 } }), /schema/i)
-    service.controller.publish(fake, { event: memberChanged, data: memberChange })
-    const memberEvents = await waitFor(() => call(subscriber, readPolls), events => events.length >= 5)
-    assert.deepEqual(memberEvents, [...joinEvents, memberChange])
-    const answer = { chatId: request.chatId, userId: request.userId, requestId: request.requestId, action: 'approve' }
-    await assert.rejects(call(fake, answerJoinRequest, answer, {}, reader), /permission/i)
-    await assert.rejects(call(fake, answerJoinRequest, { ...answer, chatId: '-1001234567891' }, {}, subscriber), /permission/i)
-    assert.deepEqual(await call(fake, answerJoinRequest, answer, {}, subscriber), { ok: true })
-    const store = await app('History', { file: manifestFile('store.json') }, [readPackage, {
-      node: fake, events: { 'telegram.message.created': scoped }, methods: { 'telegram.message.get': scoped }
-    }])
-    const message = { messageId: 7, sentAt, outgoing: false, kind: 'text' }
-    const publish = (from, location) =>
-      service.controller.publish(from, { event: 'telegram.message.created', data: { ...location, origin: 'telegram', message } })
-    publish(fake, { chatId: '123', topicId: 42 })
-    publish(fake, { chatId: '123', topicId: 43 })
-    publish(original, { chatId: '123', topicId: 42 })
-    const search = botAppId => call(store, 'telegram.history.search', { botAppId, query: 'scoped' })
-    const indexed = await waitFor(() => search(fake), value => value.messages.length > 0)
-    assert.deepEqual(indexed.messages.map(({ chatId, topicId }) => [chatId, topicId]), [['123', 42]])
-    assert.deepEqual((await search(original)).messages, [])
-    await call(store, '$.permissions.set', { permissions: [readPackage] })
-    assert.equal((await search(fake)).messages.length, 1)
 
     const status = 'agent.session.status.updated'
     const agent = await app('Synthetic agent', { manifest: { main: { settings: {

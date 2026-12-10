@@ -1,6 +1,6 @@
 # pappai-app-telegram
 
-The Telegram authorizer and bot are separate pappai process APPs. An administrator configures the authorizer with the Telegram API credentials. The bot APP supplies its own bot token and uses the transferred MTProto session for its connection. An optional store APP indexes messages for search.
+The Telegram authorizer and bot are separate pappai process APPs. An administrator configures the authorizer with the Telegram API credentials. The bot APP supplies its own bot token and uses the transferred MTProto session for its connection. Optional APPs index messages for search and manage button presses for agents.
 
 ## Install
 
@@ -160,6 +160,75 @@ Use `pappai_help` with `features: ["telegram", "telegram.**"]`, `doc: true` and 
 ## Connect a Codex agent
 
 Use the Codex runner's [Telegram batching example](https://github.com/flinbein/pappai-runner-codex/blob/master/examples/telegram-batched.json) to route incoming messages to named sessions by chat and topic. Set the bot APP ID in the triggers and give the Codex APP event and method permissions for the selected chats. Use the same session key in the typing example. For a bot serving a private topic, preserve the incoming message ID as the reply target.
+
+## Managed buttons for agents
+
+Create a process APP from `actions.json` on a Node.js 24 host. Give it read access to its installation directory. Give it these permissions on each bot APP it can use.
+
+```json
+{
+  "node": "TELEGRAM_BOT_APP_ID",
+  "methods": [
+    "telegram.message.send",
+    "telegram.message.edit",
+    "telegram.message.sendRich",
+    "telegram.message.editRich",
+    "telegram.message.disableCallbacks",
+    "telegram.callback.answer"
+  ],
+  "events": "telegram.callback.received"
+}
+```
+
+Scope the permits to the required chats and topics. On the actions APP, the agent needs method permissions for the operations it uses and an event permission for `telegram.actions.pressed`. These are pappai permissions. The `allowedUserIds` field is a list of Telegram user IDs for a single button. An omitted list allows any Telegram user who can press the button. An empty list allows nobody.
+
+Send ordinary messages through `telegram.actions.send` with the usual `text` and `buttons`. For a managed callback button, put its callback string in `data` and use the exact same string as a key under `actions.callbacks`.
+
+```json
+{
+  "node": "TELEGRAM_ACTIONS_APP_ID",
+  "method": "telegram.actions.send",
+  "data": {
+    "botAppId": "TELEGRAM_BOT_APP_ID",
+    "chatId": "-1001234567890",
+    "topicId": 42,
+    "text": "Publish the report?",
+    "buttons": [[
+      {"type": "callback", "text": "Approve", "data": "approve"},
+      {"type": "callback", "text": "Reject", "data": "reject"}
+    ]],
+    "actions": {
+      "routeKey": "report-42",
+      "callbacks": {
+        "approve": {
+          "groupId": "decision",
+          "allowedUserIds": ["100123456"],
+          "answerText": "Approval accepted",
+          "payload": {"reportId": "42"}
+        },
+        "reject": {"groupId": "decision", "answerText": "Rejection accepted"}
+      }
+    }
+  }
+}
+```
+
+For `telegram.actions.sendRich`, replace the text and buttons in this example with the following `rich` body, keeping the same `actions` block. Rich messages may also carry a separate inline keyboard in `buttons`. Managed rich sends support rich bodies without local file attachments. `telegram.actions.editRich` can keep attachments from the same message using `source: {type: "message", attachmentId}`.
+
+```json
+{
+  "format": "html",
+  "body": "<p>Publish the report?</p><tg-button-row><tg-button type=\"callback_data\" data=\"approve\">Approve</tg-button><tg-button type=\"callback_data\" data=\"reject\">Reject</tg-button></tg-button-row>"
+}
+```
+
+The first permitted press closes its `groupId` on that message. Use a group with one button for a one-time action. A button without a group is repeatable. The APP acknowledges presses independently of the agent. It attempts to disable closed buttons in Telegram and acknowledges stale presses without publishing another event. A callback on a message managed by this APP with no entry in `actions.callbacks` receives an empty callback answer.
+
+Edit managed messages using `telegram.actions.edit` or `telegram.actions.editRich`. Omit `actions` to keep the rules or pass a complete replacement. Use a new group ID and new callback strings to create a new choice after a group closes. A message managed by a different caller or past its retention period is unavailable for editing. When the result of an edit is unknown, repeat the edit with the desired content and an explicit actions block. Presses receive an empty answer while an edit is in progress or awaiting confirmation.
+
+`telegram.actions.pressed` is sent to the APP that created the message. It carries the address, `eventId`, `callback`, `userId`, `pressedAt`, the optional `groupId` and `payload`, and the `routeKey` unchanged. Each serialized `payload` can contain up to 6 KiB of JSON. The `telegram.actions.routing` help document explains how a named Codex session can subscribe using `pappai_me({}).session` as the route key. The actions APP attempts to publish each accepted press once. To retrieve missed presses, call `telegram.actions.listPresses` with `botAppId`, `chatId`, `messageId` and `topicId` when applicable. Pass a returned `nextCursor` as `after` to get the next page. Use `eventId` to deduplicate live events against this history. A separate method permit and message ownership are required to list presses.
+
+`retentionDays` defaults to 30 whole days from the original message date. Later edits and presses keep the same expiry. Expired buttons stop accepting actions, and the saved rules and history expire together. `databasePath` optionally selects an absolute SQLite file. The default uses the APP's private persistent storage. For an external database path, give the APP write permission on the database directory so it can also create SQLite journal files. Use a separate database per actions APP and restart the APP after changing either option.
 
 ## Test
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import Long from 'long'
 import { createMessageMethods, createMessagePublisher } from '../src/messages.mjs'
 
 const chatId = '-1000000000642'
@@ -68,6 +69,26 @@ test('global deletion emits only the ID and callback tokens are scoped and singl
   assert.equal((await methods.answerCallback(input)).ok, true)
   assert.equal((await methods.answerCallback(input)).code, 'callback_expired')
   assert.equal(commits.length, 1)
+})
+
+test('callback query keys survive native redelivery without reusing answer handles', async () => {
+  const { methods, events } = fixture()
+  const query = value => {
+    const queryId = Long.fromString(value)
+    return { name: 'callback_query', data: { id: queryId, data: Buffer.from('test'), raw: {
+      _: 'updateBotCallbackQuery', peer: raw.peerId, userId: 43, msgId: 510, queryId
+    } } }
+  }
+  const nativeId = '-8000000000000000000'
+  await methods.handleUpdate(query(nativeId))
+  await methods.handleUpdate(query(nativeId))
+  await methods.handleUpdate(query('-8000000000000000001'))
+  const [first, duplicate, other] = events.map(record => record.data)
+  assert.match(first.queryKey, /^[0-9a-f]{64}$/)
+  assert.equal(duplicate.queryKey, first.queryKey)
+  assert.notEqual(duplicate.callbackId, first.callbackId)
+  assert.notEqual(other.queryKey, first.queryKey)
+  assert.equal(JSON.stringify(first).includes(nativeId), false)
 })
 
 test('a dice retry uses the original call ID while a fresh call rolls again', async () => {

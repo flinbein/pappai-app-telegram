@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { randomId as deriveRandomId } from './retry.mjs'
 import { BotKeyboard, getMarkedPeerId } from '@mtcute/node'
+import { disableMessageCallbacks, hasMessageCallback, validCallbacks } from './button-state.mjs'
 
 const created = 'telegram.message.created'
 const edited = 'telegram.message.edited'
@@ -339,7 +340,10 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
     if (callbacks.size >= 4096) callbacks.delete(callbacks.keys().next().value)
     const callbackId = randomUUID()
     callbacks.set(callbackId, { address, nativeId: query.id, expiresAt: now + callbackTtlMs })
-    const data = {}
+    const nativeId = raw.queryId?.toString()
+    const queryKey = /^-?\d{1,20}$/.test(nativeId) ? createHash('sha256')
+      .update(JSON.stringify(['telegram.callback', botId, nativeId])).digest('hex') : undefined
+    const data = { queryKey, matchesButton: hasMessageCallback(found?.raw, query.data) }
     if (query.data instanceof Uint8Array && query.data.byteLength <= 64) {
       data.dataBase64 = Buffer.from(query.data).toString('base64')
       try { data.data = new TextDecoder('utf-8', { fatal: true }).decode(query.data) } catch { /* Binary data. */ }
@@ -447,6 +451,22 @@ export function createMessageMethods(client, publish, { botId, emit = () => {}, 
         return await completeEdit(address, result, target.topicId)
       } catch (error) {
         if (error?.text === 'MESSAGE_NOT_MODIFIED') return resultFor(target.found)
+        return telegramFailure(error, 'outcome_unknown')
+      }
+    },
+    async disableCallbacks(address, context) {
+      if (!validCallbacks(address?.callbacks)) return fail('invalid_input')
+      const target = await prepareEdit(address)
+      if (!target.ok) return target
+      try {
+        const changes = await disableMessageCallbacks(client, target.found.raw, address.callbacks)
+        if (!changes) return { ok: true }
+        context?.signal?.throwIfAborted()
+        const result = await client.editMessage({ chatId: target.chat, message: address.messageId, ...changes })
+        const edited = await completeEdit(address, result, target.topicId)
+        return edited.ok ? { ok: true } : edited
+      } catch (error) {
+        if (error?.text === 'MESSAGE_NOT_MODIFIED') return { ok: true }
         return telegramFailure(error, 'outcome_unknown')
       }
     },

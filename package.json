@@ -10,6 +10,7 @@
     "authorizer.json",
     "bot.json",
     "store.json",
+    "actions.json",
     "examples/typing/",
     "src/"
   ],
