@@ -167,3 +167,52 @@ test('deletion repeats until Telegram reports no remaining history', async () =>
   assert.deepEqual(client.calls.filter(call => call._ === 'messages.deleteTopicHistory').map(call => call.topMsgId), [73, 73])
   assert.deepEqual(events, [])
 })
+
+function service(action, extra = {}) {
+  return { raw: { _: 'messageService', id: 74, out: false, date, peerId: { _: 'peerChannel', channelId },
+    fromId: { _: 'peerUser', userId: user }, replyTo: { _: 'messageReplyHeader', forumTopic: true, replyToMsgId: 73 },
+    action, ...extra } }
+}
+
+test('group service messages become topic changes', async () => {
+  const { events, methods } = setup(() => assert.fail('No Telegram call expected'))
+  const base = { chatId: String(group), topicId: 73, userId: String(user), occurredAt }
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: false }, { id: 75 }))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', title: 'X' }, { id: 76 }))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', title: 'Y', closed: true }, { id: 77 }))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', hidden: true }, { id: 78 }))
+  await methods.handleMessage({ raw: { _: 'messageService', id: 1418, out: false, date, peerId: { _: 'peerUser', userId: user },
+    replyTo: { _: 'messageReplyHeader', forumTopic: true, replyToTopId: 586310 },
+    action: { _: 'messageActionTopicCreate', titleMissing: true, title: 'probe: user-...' } } })
+  await methods.handleMessage({ raw: { _: 'message', id: 79, date, peerId: { _: 'peerChannel', channelId }, message: 'hi' } })
+  assert.deepEqual(events.map(([name, data]) => [name, data]), [
+    ['telegram.topic.changed', { ...base, action: 'closed', closed: true }],
+    ['telegram.topic.changed', { ...base, action: 'reopened', closed: false }],
+    ['telegram.topic.changed', { ...base, action: 'edited', title: 'X' }],
+    ['telegram.topic.changed', { ...base, action: 'closed', title: 'Y', closed: true }],
+    ['telegram.topic.changed', { chatId: String(user), topicId: 586310, action: 'created', title: 'probe: user-...',
+      userId: String(user), occurredAt }]
+  ])
+})
+
+test('the same service message is published once', async () => {
+  const { events, methods } = setup(() => created({ _: 'peerChannel', channelId }, 73))
+  await methods.createTopic({ chatId: String(group), title: 'S' }, context)
+  await methods.handleMessage({ raw: created({ _: 'peerChannel', channelId }, 73).updates[1].message })
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }))
+  assert.deepEqual(events.map(([, data]) => data.action), ['created', 'closed'])
+})
+
+test('a failed update publication can be replayed', async () => {
+  let failures = 1
+  const events = []
+  const methods = createTopicMethods(fakeClient(() => assert.fail()), { botId: '1', emit: (...event) => {
+    if (failures-- > 0) throw Error('controller unavailable')
+    events.push(event)
+  } })
+  await assert.rejects(methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true })))
+  await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }))
+  assert.equal(events.length, 1)
+})

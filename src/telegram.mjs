@@ -113,6 +113,9 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     const handleUpdate = update => {
       if (update.name === 'chat_member') return membership(update.data)
       if (update.name === 'bot_chat_join_request') return joinRequests.handleUpdate(update.data)
+      if (update.name === 'new_message' && !update.data?.isScheduled) {
+        return Promise.all([topics.handleMessage(update.data), messages.handleUpdate(update)])
+      }
       return messages.handleUpdate(update)
     }
     const rawUpdateHandlers = new Map([

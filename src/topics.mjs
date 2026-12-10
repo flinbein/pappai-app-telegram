@@ -38,7 +38,9 @@ export function topicChange(raw) {
   else if (typeof action.closed === 'boolean') kind = action.closed ? 'closed' : 'reopened'
   else if (typeof action.title === 'string' || action.iconEmojiId !== undefined) kind = 'edited'
   else return
-  const userId = raw.fromId?._ === 'peerUser' && !raw.out ? String(raw.fromId.userId) : undefined
+  // Incoming private messages omit fromId; their author is the chat peer.
+  const author = raw.fromId ?? (raw.peerId?._ === 'peerUser' ? raw.peerId : undefined)
+  const userId = author?._ === 'peerUser' && !raw.out ? String(author.userId) : undefined
   return {
     key: chatId + '/' + raw.id,
     data: {
@@ -73,14 +75,19 @@ function emojiId(value) {
 
 export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
   const published = new Set()
-  function publish(change) {
+  // Method results swallow publication failures; updates rethrow them so recovery can replay the update.
+  async function publish(change, strict = false) {
     if (change.key) {
       if (published.has(change.key)) return
       published.add(change.key)
       if (published.size > 4096) published.delete(published.values().next().value)
     }
-    // The topic change already happened; a failed publication must not turn it into an error.
-    return Promise.resolve().then(() => emit(changed, change.data, true)).catch(() => {})
+    try {
+      await emit(changed, change.data, true)
+    } catch (error) {
+      if (change.key) published.delete(change.key)
+      if (strict) throw error
+    }
   }
 
   async function resolve(chat) {
@@ -142,6 +149,10 @@ export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
   }
 
   return {
+    async handleMessage(message) {
+      const change = topicChange(message?.raw)
+      if (change) await publish(change, true)
+    },
     editTopic(input, context) {
       const { title, iconEmojiId } = input ?? {}
       if ((title === undefined && iconEmojiId === undefined) || input.topicId === 1 ||
