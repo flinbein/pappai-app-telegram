@@ -24,7 +24,9 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - run: node scripts/stamp-versions.mjs --check
       - run: node scripts/release.mjs prepare
+      - run: node scripts/stamp-versions.mjs
       - run: npm test
       - run: |
           mkdir artifact

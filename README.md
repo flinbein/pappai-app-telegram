@@ -243,6 +243,6 @@ A live smoke check uses a local JSON file with `api_id`, `api_hash`, and `bot_to
 
 ## Releases
 
-Pull requests run the tests and package the APPs. A push to `master` builds the same archive and publishes it as `@flinbein/pappai-app-telegram`. The workflow run number offsets the patch version. Rerunning the workflow reuses its version and checks the published archive's integrity if that version already exists.
+Pull requests run the tests and package the APPs. A push to `master` builds the same archive and publishes it as `@flinbein/pappai-app-telegram`. The workflow run number offsets the patch version, and the workflow stamps that version on every `help` entry in the manifests. Run `npm run stamp` after changing the base version in `package.json`. Rerunning the workflow reuses its version and checks the published archive's integrity if that version already exists.
 
 For the first release, download the `npm-package` artifact from the tested workflow and publish `package.tgz` under the npm scope owner's login. Then configure npm Trusted Publishing for GitHub owner `flinbein`, repository `pappai-app-telegram`, workflow `publish.yml` and direct publishing. Subsequent releases use GitHub's OIDC identity.

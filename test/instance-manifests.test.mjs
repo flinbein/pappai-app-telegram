@@ -33,3 +33,11 @@ test('the agent catalog documents every method and advertises schemas for JSON r
     }
   }
 })
+
+test('all help entries report the package version', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json']) {
+    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
+    for (const [name, feature] of Object.entries(features)) assert.equal(feature.version, version, filename + ' ' + name)
+  }
+})

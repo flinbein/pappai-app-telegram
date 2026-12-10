@@ -22,7 +22,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "stamp": "node scripts/stamp-versions.mjs"
   },
   "dependencies": {
     "@mtcute/core": "0.32.8",
