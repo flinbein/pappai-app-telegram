@@ -7383,7 +7383,7 @@
           "type": "method",
           "version": "0.1.0",
           "description": "Delete a forum topic together with all its messages.",
-          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. This removes the whole topic history and cannot be undone, so grant it separately. General cannot be deleted. outcome_unknown after a partial deletion means part of the history may already be gone; repeat the call.",
+          "doc": "Use pappai_call with {\"chatId\":\"-1001234567890\",\"topicId\":42} in data. This removes the whole topic history and cannot be undone, so grant it separately. General cannot be deleted. outcome_unknown after a partial deletion means part of the history may already be gone; repeat the call. In a group the removed messages arrive as telegram.message.deleted right after the call. In a private chat Telegram reports no removed messages, even when the bot deletes the topic, so the ok result is the only confirmation.",
           "schema": {
             "input": {
               "type": "object",
