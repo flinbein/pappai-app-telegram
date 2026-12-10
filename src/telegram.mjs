@@ -6,6 +6,7 @@ import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
 import { createChatMethods } from './chats.mjs'
 import { createTopicMethods } from './topics.mjs'
+import { createInviteMethods } from './invites.mjs'
 import { createTransferMethods } from './transfer.mjs'
 import { createPinMethods } from './pins.mjs'
 import { createReactionMethods } from './reactions.mjs'
@@ -141,7 +142,7 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     return {
       bot,
       messages: {
-        ...messages, ...outgoing, ...createChatMethods(client), ...topics, ...createTransferMethods(client, messages),
+        ...messages, ...outgoing, ...createChatMethods(client), ...topics, ...createInviteMethods(client), ...createTransferMethods(client, messages),
         pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
         sendPoll: polls.sendPoll, closePoll: polls.closePoll,
         answerJoinRequest: joinRequests.answerJoinRequest,
