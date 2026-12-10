@@ -114,3 +114,56 @@ test('topic creation maps missing rights and an unconfirmed result', async () =>
   assert.deepEqual(await unknown.methods.createTopic({ chatId: String(group), title: 'S' }, context),
     { ok: false, code: 'outcome_unknown' })
 })
+
+const live = (id, extra = {}) => topics({ _: 'forumTopic', id, title: 'T', iconColor: 7322096, ...extra })
+
+test('private edit succeeds when Telegram answers without a service message', async () => {
+  const { client, events, methods } = setup(request => request._ === 'messages.getForumTopicsByID' ? live(586299)
+    : { _: 'updates', updates: [{ _: 'updateEditForumTopic', peer: { _: 'peerUser', userId: 8768223629 },
+      topicId: 586299, title: 'R' }], users: [], chats: [], date, seq: 0 })
+  assert.deepEqual(await methods.editTopic({ chatId: String(user), topicId: 586299, title: 'R', iconEmojiId: null }), { ok: true })
+  const edit = client.calls.find(call => call._ === 'messages.editForumTopic')
+  assert.equal(edit.title, 'R')
+  assert.ok(Long.ZERO.equals(edit.iconEmojiId))
+  assert.equal(events.length, 1)
+  assert.deepEqual({ ...events[0][1], occurredAt: undefined },
+    { chatId: String(user), topicId: 586299, action: 'edited', title: 'R', occurredAt: undefined })
+})
+
+test('closing is forbidden in private chats and idempotent in groups', async () => {
+  const { client, events, methods } = setup((request, count) => {
+    if (request._ === 'messages.getForumTopicsByID') return live(73)
+    if (count === 4) throw Object.assign(Error('x'), { text: 'TOPIC_NOT_MODIFIED' })
+    return { _: 'updates', updates: [], users: [], chats: [], date, seq: 0 }
+  })
+  assert.deepEqual(await methods.closeTopic({ chatId: String(user), topicId: 5 }), { ok: false, code: 'telegram_forbidden' })
+  assert.equal(client.calls.length, 0)
+  assert.deepEqual(await methods.closeTopic({ chatId: String(group), topicId: 73 }), { ok: true })
+  assert.deepEqual(await methods.reopenTopic({ chatId: String(group), topicId: 73 }), { ok: true })
+  assert.deepEqual(client.calls.filter(call => call._ === 'messages.editForumTopic').map(call => call.closed), [true, false])
+  assert.deepEqual(events.map(([, data]) => [data.action, data.closed]), [['closed', true]])
+})
+
+test('General cannot be renamed or deleted and an empty edit is rejected', async () => {
+  const { client, methods } = setup(() => live(1))
+  assert.deepEqual(await methods.editTopic({ chatId: String(group), topicId: 1, title: 'G' }), { ok: false, code: 'invalid_input' })
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(group), topicId: 1 }), { ok: false, code: 'invalid_input' })
+  assert.deepEqual(await methods.editTopic({ chatId: String(group), topicId: 5 }), { ok: false, code: 'invalid_input' })
+  assert.equal(client.calls.length, 0)
+})
+
+test('changes to a deleted topic report topic_deleted', async () => {
+  const { client, methods } = setup(() => topics({ _: 'forumTopicDeleted', id: 9 }))
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(group), topicId: 9 }), { ok: false, code: 'topic_deleted' })
+  assert.deepEqual(await methods.editTopic({ chatId: String(group), topicId: 9, title: 'X' }), { ok: false, code: 'topic_deleted' })
+  assert.equal(client.calls.length, 2)
+})
+
+test('deletion repeats until Telegram reports no remaining history', async () => {
+  const offsets = [5, 0]
+  const { client, events, methods } = setup(request => request._ === 'messages.getForumTopicsByID' ? live(73)
+    : { _: 'messages.affectedHistory', pts: 1, ptsCount: 1, offset: offsets.shift() })
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(group), topicId: 73 }), { ok: true })
+  assert.deepEqual(client.calls.filter(call => call._ === 'messages.deleteTopicHistory').map(call => call.topMsgId), [73, 73])
+  assert.deepEqual(events, [])
+})

@@ -54,6 +54,11 @@ function serviceMessages(updates) {
     .map(update => update.message)
 }
 
+function deadline(context) {
+  const timeout = AbortSignal.timeout(20_000)
+  return context?.signal ? AbortSignal.any([timeout, context.signal]) : timeout
+}
+
 function topicFailure(error) {
   if (['CHANNEL_FORUM_MISSING', 'TOPIC_ID_INVALID'].includes(error?.text)) return fail('topic_unavailable')
   if (error?.text === 'TOPIC_DELETED') return fail('topic_deleted')
@@ -99,7 +104,81 @@ export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
     return chat
   }
 
+  // Verify the topic, apply one change and publish it from the reply or, when Telegram sends none, from the request.
+  async function changeTopic(input, context, request, action) {
+    const chat = address(input)
+    if (chat === undefined) return fail('invalid_input')
+    let found
+    try {
+      found = await lookupTopic(chat, input.topicId)
+    } catch (error) {
+      return topicFailure(error)
+    }
+    if (found?.state === 'deleted') return fail('topic_deleted')
+    if (!found) return fail('topic_unavailable')
+    let updates
+    try {
+      updates = await client.call({ _: 'messages.editForumTopic', peer: found.peer, topicId: input.topicId, ...request },
+        { abortSignal: deadline(context) })
+    } catch (error) {
+      if (error?.text === 'TOPIC_NOT_MODIFIED') return { ok: true }
+      if (error?.text === 'TOPIC_DELETED') return fail('topic_deleted')
+      return changeFailure(error, 'outcome_unknown')
+    }
+    const change = serviceMessages(updates).map(topicChange).find(item => item?.data.chatId === input.chatId)
+    await publish(change ?? { data: {
+      chatId: input.chatId, topicId: input.topicId, action,
+      ...(request.title !== undefined && { title: request.title }),
+      ...(request.closed !== undefined && { closed: request.closed }), occurredAt: new Date().toISOString()
+    } })
+    return { ok: true }
+  }
+
+  function setClosed(input, context, closed) {
+    const chat = parseChatId(input?.chatId)
+    // Telegram has no closed state for topics in private bot chats.
+    if (chat !== undefined && chat > 0) return fail('telegram_forbidden')
+    return changeTopic(input, context, { closed }, closed ? 'closed' : 'reopened')
+  }
+
   return {
+    editTopic(input, context) {
+      const { title, iconEmojiId } = input ?? {}
+      if ((title === undefined && iconEmojiId === undefined) || input.topicId === 1 ||
+          (title !== undefined && !validTitle(title)) ||
+          (iconEmojiId !== undefined && iconEmojiId !== null && !validEmoji(iconEmojiId))) return fail('invalid_input')
+      return changeTopic(input, context, {
+        ...(title !== undefined && { title }),
+        ...(iconEmojiId !== undefined && { iconEmojiId: iconEmojiId === null ? Long.ZERO : Long.fromString(iconEmojiId) })
+      }, 'edited')
+    },
+    closeTopic: (input, context) => setClosed(input, context, true),
+    reopenTopic: (input, context) => setClosed(input, context, false),
+    async deleteTopic(input, context) {
+      const chat = address(input)
+      if (chat === undefined || input.topicId === 1) return fail('invalid_input')
+      let found
+      try {
+        found = await lookupTopic(chat, input.topicId)
+      } catch (error) {
+        return topicFailure(error)
+      }
+      if (found?.state === 'deleted') return fail('topic_deleted')
+      if (!found) return fail('topic_unavailable')
+      let started = false
+      try {
+        const abortSignal = deadline(context)
+        for (;;) {
+          const result = await client.call({ _: 'messages.deleteTopicHistory', peer: found.peer, topMsgId: input.topicId },
+            { abortSignal })
+          started = true
+          if (!(result?.offset > 0)) return { ok: true }
+        }
+      } catch (error) {
+        if (started) return fail('outcome_unknown')
+        return changeFailure(error, 'outcome_unknown')
+      }
+    },
     async createTopic(input, context) {
       const chat = parseChatId(input?.chatId)
       const { title, iconColor, iconEmojiId } = input ?? {}
