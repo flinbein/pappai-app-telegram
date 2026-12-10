@@ -14,14 +14,16 @@ function inputPeer(chat) {
 
 function fakeClient(answer) {
   const calls = []
+  const dispatched = []
   return {
     calls,
+    dispatched,
     async resolvePeer(chat) { return inputPeer(chat) },
     async call(request) {
       calls.push(request)
       return answer(request, calls.length)
     },
-    handleClientUpdate() {}
+    handleClientUpdate(...args) { dispatched.push(args) }
   }
 }
 
@@ -221,4 +223,44 @@ test('an edit of General without a reply header refers to topic 1', async () => 
   const { events, methods } = setup(() => assert.fail())
   await methods.handleMessage(service({ _: 'messageActionTopicEdit', closed: true }, { replyTo: undefined }))
   assert.deepEqual(events.map(([, data]) => [data.topicId, data.action]), [[1, 'closed']])
+})
+
+test('topic methods dispatch Telegram answers so service messages publish at once', async () => {
+  const answer = created({ _: 'peerChannel', channelId }, 73)
+  const { client, methods } = setup(request => request._ === 'messages.getForumTopicsByID' ? live(73) : answer)
+  await methods.createTopic({ chatId: String(group), title: 'S' }, context)
+  await methods.editTopic({ chatId: String(group), topicId: 73, title: 'R' })
+  await methods.closeTopic({ chatId: String(group), topicId: 73 })
+  assert.deepEqual(client.dispatched, [[answer, false], [answer, false], [answer, false]])
+})
+
+test('topic deletion asks for the channel difference at once', async () => {
+  const offsets = [5, 0]
+  const { client, methods } = setup(request => request._ === 'messages.getForumTopicsByID' ? live(73)
+    : { _: 'messages.affectedHistory', pts: 40 + offsets.length, ptsCount: 1, offset: offsets.shift() })
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(group), topicId: 73 }), { ok: true })
+  assert.equal(client.dispatched.length, 1)
+  const [[updates, noDispatch]] = client.dispatched
+  assert.equal(noDispatch, false)
+  assert.deepEqual(updates.updates, [{ _: 'updateChannelTooLong', channelId, pts: 41 }])
+})
+
+test('private topic deletion asks for the common difference, also after a partial failure', async () => {
+  let count = 0
+  const { client, methods } = setup(request => {
+    if (request._ === 'messages.getForumTopicsByID') return live(586299)
+    if (++count === 2) throw Object.assign(Error('x'), { text: 'FLOOD_WAIT_3' })
+    return { _: 'messages.affectedHistory', pts: 9, ptsCount: 1, offset: 5 }
+  })
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(user), topicId: 586299 }), { ok: false, code: 'outcome_unknown' })
+  assert.deepEqual(client.dispatched, [[{ _: 'updatesTooLong' }, false]])
+})
+
+test('a deletion refused before any history is removed asks for nothing', async () => {
+  const { client, methods } = setup(request => {
+    if (request._ === 'messages.getForumTopicsByID') return live(73)
+    throw Object.assign(Error('x'), { text: 'CHAT_ADMIN_REQUIRED' })
+  })
+  assert.deepEqual(await methods.deleteTopic({ chatId: String(group), topicId: 73 }), { ok: false, code: 'telegram_forbidden' })
+  assert.deepEqual(client.dispatched, [])
 })

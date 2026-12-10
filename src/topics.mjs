@@ -57,6 +57,15 @@ function serviceMessages(updates) {
     .map(update => update.message)
 }
 
+// The answer to deleteTopicHistory lists no message IDs, so ask mtcute to fetch the difference now
+// instead of waiting for the next gap; mtcute itself uses updateChannelTooLong for this.
+function requestDifference(client, peer, pts) {
+  if (peer?._ === 'inputPeerChannel') {
+    client.handleClientUpdate({ _: 'updates', updates: [{ _: 'updateChannelTooLong', channelId: peer.channelId, pts }],
+      users: [], chats: [], date: 0, seq: 0 }, false)
+  } else client.handleClientUpdate({ _: 'updatesTooLong' }, false)
+}
+
 function deadline(context) {
   const timeout = AbortSignal.timeout(20_000)
   return context?.signal ? AbortSignal.any([timeout, context.signal]) : timeout
@@ -133,6 +142,8 @@ export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
       if (error?.text === 'TOPIC_DELETED') return fail('topic_deleted')
       return changeFailure(error, 'outcome_unknown')
     }
+    // Dispatch the answer so its service message reaches the shared handlers now, not via a later difference.
+    client.handleClientUpdate(updates, false)
     const change = serviceMessages(updates).map(topicChange).find(item => item?.data.chatId === input.chatId)
     await publish(change ?? { data: {
       chatId: input.chatId, topicId: input.topicId, action,
@@ -177,19 +188,22 @@ export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
       }
       if (found?.state === 'deleted') return fail('topic_deleted')
       if (!found) return fail('topic_unavailable')
-      let started = false
+      let pts
       try {
         const abortSignal = deadline(context)
         for (;;) {
           const result = await client.call({ _: 'messages.deleteTopicHistory', peer: found.peer, topMsgId: input.topicId },
             { abortSignal })
-          started = true
-          if (!(result?.offset > 0)) return { ok: true }
+          pts = result?.pts ?? pts ?? 0
+          if (!(result?.offset > 0)) break
         }
       } catch (error) {
-        if (started) return fail('outcome_unknown')
-        return changeFailure(error, 'outcome_unknown')
+        if (pts === undefined) return changeFailure(error, 'outcome_unknown')
+        requestDifference(client, found.peer, pts)
+        return fail('outcome_unknown')
       }
+      requestDifference(client, found.peer, pts)
+      return { ok: true }
     },
     async createTopic(input, context) {
       const chat = parseChatId(input?.chatId)
@@ -217,6 +231,7 @@ export function createTopicMethods(client, { botId, emit = () => {} } = {}) {
       } catch (error) {
         return changeFailure(error, 'outcome_unknown')
       }
+      client.handleClientUpdate(updates, false)
       const message = serviceMessages(updates).find(item => item?.action?._ === 'messageActionTopicCreate')
       const change = topicChange(message)
       if (!change || change.data.chatId !== input.chatId) return fail('outcome_unknown')
