@@ -40,7 +40,7 @@ The bot session and its update cursor are stored in the executor's private `/tmp
    {"node":"TELEGRAM_BOT_APP_ID","method":"telegram.message.send","data":{"chatId":"123456789","topicId":42,"replyToMessageId":81,"text":"Received.","idempotencyKey":"reply-to-81"}}
    ```
 
-   In a `telegram.message.created` event, the reply target is `data.message.messageId`; `data.chatId` and `data.topicId` are beside `message`. Telegram chat IDs are decimal strings; message and topic IDs are integers. Grant the method on the bot APP for that address. Use the same `idempotencyKey` and payload for an uncertain retry of this reply.
+   In a `telegram.message.created` event, `data.message.silent` is `true` only when the sender sent the message without sound. The reply target is `data.message.messageId`; `data.chatId` and `data.topicId` are beside `message`. Telegram chat IDs are decimal strings; message and topic IDs are integers. Grant the method on the bot APP for that address. Use the same `idempotencyKey` and payload for an uncertain retry of this reply.
 
 To receive events, grant the receiving APP the event on the bot APP and configure a runner route. A process APP uses a named subscription under its persistent worker. A Codex APP uses an event trigger with `session` to start or resume a conversation. Require both `chatId` and `topicId` in the permit for one topic. `telegram.bot.membershipChanged` is chat-wide and carries no topic ID.
 

@@ -136,3 +136,18 @@ test('a short send result in an unconfirmed topic is not published as General', 
     { ok: false, code: 'outcome_unknown' })
   assert.deepEqual(events, [])
 })
+
+test('a message sent without sound is marked silent only in its creation event', async () => {
+  const quiet = make({ silent: true })
+  const loud = make({ id: 502, silent: false })
+  const { methods, events, publish } = fixture([quiet])
+  publish(quiet, 'telegram')
+  publish(loud, 'telegram')
+  publish(make({ id: 503, silent: true, editDate: 1760000300 }), 'telegram', 'telegram.message.edited')
+  assert.equal(events[0].data.message.silent, true)
+  assert.ok(!('silent' in events[1].data.message))
+  assert.equal(events[2].event, 'telegram.message.edited')
+  assert.ok(!('silent' in events[2].data.message))
+  const read = await methods.get({ chatId, topicId: 1, messageId: 501 })
+  assert.ok(!('silent' in read.message))
+})

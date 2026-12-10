@@ -126,6 +126,8 @@ export function createMessagePublisher(publish) {
       ])).digest('hex')])
     if (sent.has(key)) return
     const message = data.message
+    // Only new-message events carry the sender's silent flag, and only when it is set.
+    if (event === created && telegramMessage.raw.silent === true) message.silent = true
     if (message.text !== undefined) {
       const characters = [...message.text]
       let limit = Math.min(characters.length, 1000)
