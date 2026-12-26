@@ -10,7 +10,7 @@ try {
   const token = (await readBounded(process.stdin, tokenLimit)).toString('utf8')
   const session = await issueSession({
     token, apiId: process.env.TELEGRAM_API_ID, apiHash: process.env.TELEGRAM_API_HASH,
-    caller: process.env.PAPPAI_CALLER
+    caller: process.env.TELEGRAM_CALLER
   }, createTelegramClient)
   await new Promise(resolve => process.stdout.write(JSON.stringify(session) + '\n', resolve))
 } catch {

@@ -37,7 +37,7 @@ export async function startBotStreamServer({ socketPath, getMessages, getAppId, 
         return
       }
       const call = JSON.parse(Buffer.from(input.headers['pappai-call'], 'base64url'))
-      const { method, data, callId, callerId, lent } = call
+      const { method, data, callId, callerId, lease, lent } = call
       if (typeof method !== 'string' || typeof callId !== 'string' || !callId ||
           typeof callerId !== 'string' || !callerId) {
         output.writeHead(400).end()
@@ -56,7 +56,7 @@ export async function startBotStreamServer({ socketPath, getMessages, getAppId, 
         method, data, callId, callerId, signal, input,
         files: leaseFiles(lent), getAppId
       }, messages)
-      if (method === 'telegram.message.sendStream' || method === 'telegram.message.sendRichStream') owners?.recordResult(result, callerId)
+      if (method === 'telegram.message.sendStream' || method === 'telegram.message.sendRichStream') owners?.recordResult(result, callerId, lease)
       if (!signal.aborted) output.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result) + '\n')
     } catch {
       if (!output.headersSent && !output.destroyed) output.writeHead(500).end()

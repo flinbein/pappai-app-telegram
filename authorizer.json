@@ -10,7 +10,7 @@
         "env": {
           "TELEGRAM_API_ID": "{{secret.apiId}}",
           "TELEGRAM_API_HASH": "{{secret.apiHash}}",
-          "PAPPAI_CALLER": "{{call.from}}"
+          "TELEGRAM_CALLER": "{{call.from}}"
         }
       },
       "concurrency": 2,

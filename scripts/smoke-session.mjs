@@ -23,7 +23,7 @@ try {
     stdio: ['pipe', 'pipe', 'ignore'],
     signal: AbortSignal.timeout(authorizationTimeoutMs + 5000),
     env: { ...env, TELEGRAM_API_ID: String(credentials.api_id), TELEGRAM_API_HASH: credentials.api_hash,
-      PAPPAI_CALLER: 'local-session-smoke' }
+      TELEGRAM_CALLER: 'local-session-smoke' }
   })
   const completed = new Promise((resolve, reject) => {
     child.once('error', reject)

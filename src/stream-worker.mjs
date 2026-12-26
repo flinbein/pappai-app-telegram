@@ -59,7 +59,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [, , callJson, inputJson] = process.argv
     const call = JSON.parse(callJson)
     process.exitCode = await runStreamWorker({
-      call: { method: call.method, callId: call.id, callerId: call.from, lent: call.lent ?? null, data: JSON.parse(inputJson) },
+      call: { method: call.method, callId: call.id, callerId: call.from, lease: call.lease ?? null, lent: call.lent ?? null, data: JSON.parse(inputJson) },
       input: process.stdin, output: process.stdout
     })
   } catch {

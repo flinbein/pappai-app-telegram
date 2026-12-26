@@ -21,6 +21,8 @@ for (const name of [...apps, 'typing']) {
     for (const [id, handler] of Object.entries(manifest.handlers)) {
       for (const key of Object.keys(handler)) assert.ok(handlerFields.has(key), id + '.' + key)
       assert.equal(typeof handler.run.command, 'string', id)
+      // The controller reserves the PAPPAI_ prefix and refuses such variables at run time.
+      for (const key of Object.keys(handler.run.env ?? {})) assert.doesNotMatch(key, /^PAPPAI_/, id + ' env ' + key)
     }
     for (const [id, feature] of Object.entries(manifest.features)) {
       for (const key of Object.keys(feature)) assert.ok(featureFields.has(key), id + '.' + key)
