@@ -1,6 +1,6 @@
 {
   "name": "@flinbein/pappai-app-telegram",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Telegram MTProto process APPs for pappai",
   "repository": {
     "type": "git",
@@ -12,7 +12,8 @@
     "store.json",
     "actions.json",
     "examples/typing/",
-    "src/"
+    "src/",
+    "scripts/manifest.mjs"
   ],
   "publishConfig": {
     "access": "public"

@@ -6,7 +6,7 @@ export const manifests = ['authorizer.json', 'bot.json', 'store.json', 'actions.
 
 export function stamp(text, version) {
   const manifest = JSON.parse(text)
-  for (const feature of Object.values(manifest.main.settings.features)) feature.version = version
+  for (const feature of Object.values(manifest.features)) feature.version = version
   return JSON.stringify(manifest, null, 2) + '\n'
 }
 

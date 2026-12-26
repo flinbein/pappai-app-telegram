@@ -49,7 +49,8 @@ test('stream trigger preserves sender identity and rejects address overrides', a
   assert.equal(response.code, 0)
   assert.deepEqual(JSON.parse(response.bytes), result)
   const rejected = await run('telegram.message.sendStream', [Buffer.from('{"text":"a📎","chatId":"1"}')])
-  assert.equal(rejected.code, 1)
+  // The manifest reads stdout as the JSON result, so a domain failure still exits successfully.
+  assert.equal(rejected.code, 0)
   assert.deepEqual(JSON.parse(rejected.bytes), { ok: false, code: 'invalid_input' })
 })
 

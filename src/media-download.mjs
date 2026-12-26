@@ -170,9 +170,10 @@ export function createMediaMethods(client, findMessage) {
   }
 
   return {
-    async download(address, { callId, copyFile, signal } = {}) {
-      if (!validAddress(address) || !validDestination(address.destinationPath) ||
-          typeof callId !== 'string' || typeof copyFile !== 'function') return failure('invalid_input')
+    async download(address, { files, signal } = {}) {
+      if (!validAddress(address) || !validDestination(address.destinationPath)) return failure('invalid_input')
+      // The caller lends the directory that will hold destinationPath for this call.
+      if (typeof files?.writeFrom !== 'function') return failure('file_write_failed')
       let directory
       try {
         let selected = await select(address, signal)
@@ -188,9 +189,9 @@ export function createMediaMethods(client, findMessage) {
         }
         signal?.throwIfAborted()
         try {
-          const result = await copyFile({ callId, from: { self: path }, to: { caller: address.destinationPath } })
-          if (result?.bytesCopied !== selected.location.fileSize) return failure('file_write_failed')
-          return { ok: true, bytesWritten: result.bytesCopied }
+          const written = await files.writeFrom(address.destinationPath, path, signal)
+          if (written !== selected.location.fileSize) return failure('file_write_failed')
+          return { ok: true, bytesWritten: written }
         } catch { return failure('file_write_failed') }
       } catch (error) {
         return mediaFailure(error, signal)

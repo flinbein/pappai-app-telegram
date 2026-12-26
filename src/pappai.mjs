@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
+import { createLeaseFiles } from './lease-files.mjs'
+import { errorRecord, parseChannelRecord } from './process-rpc.mjs'
 import { startBotStreamServer } from './bot-streams.mjs'
 import { authorizationTimeoutMs, packetLimit, parseSession, parseToken, readBounded } from './bootstrap.mjs'
 
@@ -10,7 +12,8 @@ export async function requestSession({ authorizerId, token, env = process.env },
   }
   token = parseToken(token)
   const { TELEGRAM_BOT_TOKEN: _botToken, TELEGRAM_API_HASH: _apiHash, ...childEnv } = env
-  const child = spawnChild('pappai', ['cli', '--pipe', authorizerId, 'telegram.auth.createBotSession', '{}'], {
+  // The authorizer reads the token from the call's stdin stream and writes the session packet to its stdout stream.
+  const child = spawnChild('pappai', ['call', authorizerId, 'telegram.auth.createBotSession', '{}', '--stdin', '--stdout'], {
     env: childEnv, stdio: ['pipe', 'pipe', 'ignore'], signal: AbortSignal.timeout(authorizationTimeoutMs + 5000)
   })
   const completed = new Promise((resolve, reject) => {
@@ -51,7 +54,7 @@ const methods = new Map([
 const sends = new Set(['send', 'sendDice', 'sendPoll', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward', 'createTopic'])
 const notReady = { ok: false, code: 'not_ready' }
 
-export async function runBotProcess({ input, output, createConnection, streamSocket }) {
+export async function runBotProcess({ input, output, createConnection, streamSocket, leaseFiles = createLeaseFiles, owners }) {
   let alive = true
   const send = record => {
     if (alive) output.write(JSON.stringify(record) + '\n')
@@ -84,50 +87,65 @@ export async function runBotProcess({ input, output, createConnection, streamSoc
       throw error
     })
   }
-  const publish = (event, data, acknowledge = false) => acknowledge
-    ? request('publish', { event, data })
-    : send({ id: randomUUID(), method: 'publish', params: { event, data } })
+  const publish = (event, data, acknowledge = false, to) => {
+    const params = { event, data, ...(to !== undefined && { to }) }
+    return acknowledge ? request('publish', params) : send({ id: randomUUID(), method: 'publish', params })
+  }
   const connection = createConnection(({ state, bot }) => publish('telegram.bot.statusChanged',
     { state, bot, occurredAt: new Date().toISOString() }), publish)
   const lines = createInterface({ input, crlfDelay: Infinity })
   const shutdownSignal = new AbortController()
+  const cancels = new Map()
 
   const reply = async line => {
-    let record
-    try { record = JSON.parse(line) } catch { return }
-    if (typeof record?.id !== 'string') return
-    if (typeof record.method !== 'string') {
+    const record = parseChannelRecord(line)
+    if (!record) return
+    if (record.kind === 'reply') {
       const complete = pending.get(record.id)
       pending.delete(record.id)
       complete?.(record)
       return
     }
-    const { id, method, data, from: callerId } = record
+    if (record.kind === 'cancel') {
+      cancels.get(record.id)?.abort()
+      return
+    }
+    if (record.kind !== 'call') return
+    const { id, method, input: data, call } = record
     const action = methods.get(method)
     const active = connection.messages
-    const context = { callId: id, callerId, request, signal: shutdownSignal.signal }
+    const cancel = new AbortController()
+    cancels.set(id, cancel)
+    const context = {
+      callId: call.id ?? String(id), callerId: call.from, request,
+      signal: AbortSignal.any([shutdownSignal.signal, cancel.signal]),
+      files: leaseFiles(call.lent)
+    }
     try {
       let result
       if (method === 'telegram.bot.getStatus') result = connection.status()
       else if (method === 'telegram.bot.reauthorize') result = await connection.reauthorize()
       else if (method === 'telegram.media.download') {
-        result = active ? await active.media.download(data, {
-          ...context, copyFile: params => request('files.copy', params)
-        }) : notReady
+        result = active ? await active.media.download(data, context) : notReady
       } else if (action) {
         if (active && sends.has(action)) context.appId = await ownId()
         result = active ? await active[action](data, context) : notReady
+        // Events about these messages go to the node that sent them.
+        if (sends.has(action)) owners?.recordResult(result, call.from)
       } else {
-        send({ id, error: { message: 'Unknown method' } })
+        send(errorRecord(id, 'unknown_method', 'Unknown method ' + method))
         return
       }
       send({ id, result })
     } catch {
-      send({ id, error: { message: 'Telegram operation failed' } })
+      send(errorRecord(id, 'failed', 'Telegram operation failed'))
+    } finally {
+      cancels.delete(id)
     }
   }
   lines.on('line', line => { void reply(line) })
   const interval = setInterval(() => { void connection.check?.().catch(() => {}) }, 15_000)
+  const pruning = setInterval(() => { try { owners?.prune() } catch { /* Retried next hour. */ } }, 3_600_000)
   const shutdown = () => lines.close()
   process.once('SIGTERM', shutdown)
   process.once('SIGINT', shutdown)
@@ -137,7 +155,7 @@ export async function runBotProcess({ input, output, createConnection, streamSoc
   let streamServer
   try {
     if (streamSocket) streamServer = await startBotStreamServer({
-      socketPath: streamSocket, getMessages: () => connection.messages, getAppId: ownId
+      socketPath: streamSocket, getMessages: () => connection.messages, getAppId: ownId, leaseFiles, owners
     })
     void connection.start()
     await closed
@@ -147,6 +165,7 @@ export async function runBotProcess({ input, output, createConnection, streamSoc
     for (const complete of pending.values()) complete({})
     pending.clear()
     clearInterval(interval)
+    clearInterval(pruning)
     lines.close()
     input.off('close', shutdown)
     streamServer?.close()

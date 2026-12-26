@@ -43,22 +43,19 @@ test('sendMedia stages only a delegated file after destination verification and 
       return 'stable'
     },
     stagingRoot,
-    readDelegated: handle => {
-      assert.equal(handle, 'read-handle')
+    readDelegated: (context, path) => {
+      calls.push('read ' + path)
+      assert.equal(context.files.lent, 'lent-lease')
       return Readable.from([Buffer.from([0, 254, 1, 2, 3])])
     }
   })
   try {
     const result = await methods.sendMedia({ ...address, media }, {
       ...context,
-      request: async (method, params) => {
-        calls.push(method)
-        assert.deepEqual(params, { callId: 'invocation', path: '/tmp/image.jpg', mode: 'read' })
-        return { handle: 'read-handle' }
-      }
+      files: { lent: 'lent-lease', read: () => assert.fail('readDelegated replaces the lease read') }
     })
     assert.deepEqual(result, sent)
-    assert.deepEqual(calls, ['address', 'files.open'])
+    assert.deepEqual(calls, ['address', 'read /tmp/image.jpg'])
     assert.deepEqual(uploaded, Buffer.from([0, 254, 1, 2, 3]))
     assert.deepEqual(await readdir(stagingRoot), [])
   } finally {
@@ -72,7 +69,7 @@ test('sendMedia refuses malformed sources and unauthorized topics before reading
     formatText: text => text,
     formatButtons: () => undefined
   })
-  const call = { ...context, request: () => assert.fail('Unexpected file operation') }
+  const call = { ...context, files: { read: () => assert.fail('Unexpected file operation') } }
   assert.deepEqual(await methods.sendMedia({ ...address, media }, call), fail('message_unavailable'))
   for (const source of [
     { type: 'file', path: '/tmp/../secret' },
@@ -127,11 +124,11 @@ test('album uses per-item IDs and returns results in submitted order despite reo
     publish: item => published.push(item.confirmedId),
     telegramFailure: error => { throw error },
     stagingRoot,
-    readDelegated: handle => Readable.from([Buffer.from(handle)])
+    readDelegated: (_, path) => Readable.from([Buffer.from(path)])
   })
   try {
     const data = { ...address, items: [media, { ...media, source: { type: 'file', path: '/tmp/other.jpg' } }] }
-    const call = { ...context, request: async (_, { path }) => ({ handle: path }) }
+    const call = { ...context, files: { read: () => assert.fail('readDelegated replaces the lease read') } }
     assert.deepEqual(await methods.sendAlbum(data, call), {
       ok: true, messages: [{ messageId: 53 }, { messageId: 54 }]
     })
@@ -214,7 +211,7 @@ test('mtcute encodes a binary photo and rich markdown without changing captions 
       readDelegated: () => Readable.from([bytes])
     })
     assert.deepEqual(await methods.sendMedia({ ...address, media: { ...media, caption, mimeType: 'image/jpeg' } }, {
-      ...context, request: async () => ({ handle: 'read-handle' })
+      ...context, files: { read: () => Readable.from([bytes]) }
     }), sent)
     assert.deepEqual(await methods.sendRich({ ...address, rich: { format: 'markdown', body: '## Heading' } }, context), sent)
     assert.deepEqual(chunks, [bytes])

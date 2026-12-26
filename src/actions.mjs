@@ -4,7 +4,7 @@ import { dirname, isAbsolute } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { openActionsStore } from './actions-db.mjs'
-import { withProcessRpc } from './process-rpc.mjs'
+import { parseChannelRecord, withProcessRpc } from './process-rpc.mjs'
 
 const namespace = 'telegram.actions.'
 const callbackEvent = 'telegram.callback.received'
@@ -175,19 +175,19 @@ export async function runActionsProcess({ store, input, output }) {
   }
   const actions = createActions({
     store,
-    call: (node, method, data, timeoutMs = 25_000) => request('call', { node, method, data, timeoutMs }, timeoutMs),
+    call: (node, method, data, timeoutMs = 25_000) => request('call', { node, method, input: data }, timeoutMs),
     publish: (to, event, data) => request('publish', { to, event, data }, 5000)
   })
   const stop = () => lines.close()
   const failProcess = error => { if (!stopping) { fatal = error; stop() } }
   function onRecord(record) {
-    if (record?.event === callbackEvent) {
-      actions.callback(record).catch(failProcess)
-    } else if (typeof record?.id === 'string' && typeof record.method === 'string') {
-      actions.handle(record).then(result => send({ id: record.id, result }),
-        () => send({ id: record.id, result: fail('outcome_unknown') }))
-    } else {
-      const reply = pending.get(record?.id)
+    if (record.kind === 'event') {
+      if (record.name === callbackEvent) actions.callback({ event: record.name, from: record.from, data: record.data }).catch(failProcess)
+    } else if (record.kind === 'call') {
+      actions.handle({ id: record.id, method: record.method, data: record.input, from: record.call.from })
+        .then(result => send({ id: record.id, result }), () => send({ id: record.id, result: fail('outcome_unknown') }))
+    } else if (record.kind === 'reply') {
+      const reply = pending.get(record.id)
       if (!reply) return
       pending.delete(record.id)
       clearTimeout(reply.timer)
@@ -203,9 +203,8 @@ export async function runActionsProcess({ store, input, output }) {
   }, 60_000)
   await new Promise(resolve => {
     lines.on('line', line => {
-      let record
-      try { record = JSON.parse(line) } catch { return }
-      onRecord(record)
+      const record = parseChannelRecord(line)
+      if (record) onRecord(record)
     })
     lines.once('close', () => { stopping = true; resolve() })
   })

@@ -44,13 +44,13 @@ test('download completes the private staged file before delegating the copy', as
     return message()
   })
   const result = await methods.download({ ...address, destinationPath: '/private/payload.bin' }, {
-    callId: 'call-1',
-    async copyFile({ callId, from, to }) {
-      stagedPath = from.self
-      assert.equal(callId, 'call-1')
-      assert.deepEqual(to, { caller: '/private/payload.bin' })
-      assert.deepEqual(await readFile(stagedPath), bytes)
-      return { bytesCopied: 3 }
+    files: {
+      async writeFrom(to, from) {
+        stagedPath = from
+        assert.equal(to, '/private/payload.bin')
+        assert.deepEqual(await readFile(stagedPath), bytes)
+        return 3
+      }
     }
   })
   assert.deepEqual(result, { ok: true, bytesWritten: 3 })
@@ -61,10 +61,11 @@ test('file errors leave a domain error and clean up the staging file', async () 
   let stagedPath
   const methods = createMediaMethods({ async downloadChunk() { return bytes } }, async () => message())
   const result = await methods.download({ ...address, destinationPath: '/private/payload.bin' }, {
-    callId: 'call-1',
-    async copyFile({ from }) {
-      stagedPath = from.self
-      throw new Error('Permission denied')
+    files: {
+      async writeFrom(_, from) {
+        stagedPath = from
+        throw new Error('Permission denied')
+      }
     }
   })
   assert.deepEqual(result, { ok: false, code: 'file_write_failed' })
@@ -82,11 +83,12 @@ test('download refreshes an expired reference without copying partial staged byt
     }
   }, async () => message(document(123n, ++lookups, firstChunk.length + bytes.length)))
   const result = await methods.download({ ...address, destinationPath: '/private/payload.bin' }, {
-    callId: 'call-1',
-    async copyFile({ from }) {
-      const actual = await readFile(from.self)
-      assert.deepEqual(actual, Buffer.concat([firstChunk, bytes]))
-      return { bytesCopied: actual.length }
+    files: {
+      async writeFrom(_, from) {
+        const actual = await readFile(from)
+        assert.deepEqual(actual, Buffer.concat([firstChunk, bytes]))
+        return actual.length
+      }
     }
   })
   assert.equal(lookups, 2)

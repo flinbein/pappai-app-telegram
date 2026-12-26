@@ -7,7 +7,7 @@ import { runMessageStream } from './media-send.mjs'
 const downloadMethod = 'telegram.media.stream'
 export const botStreamSocket = '/tmp/pappai-telegram/streams.sock'
 
-export async function startBotStreamServer({ socketPath, getMessages, getAppId }) {
+export async function startBotStreamServer({ socketPath, getMessages, getAppId, leaseFiles = () => null, owners }) {
   if (process.platform !== 'win32') {
     const previous = await lstat(socketPath).catch(error => {
       if (error.code !== 'ENOENT') throw error
@@ -37,7 +37,7 @@ export async function startBotStreamServer({ socketPath, getMessages, getAppId }
         return
       }
       const call = JSON.parse(Buffer.from(input.headers['pappai-call'], 'base64url'))
-      const { method, data, callId, callerId } = call
+      const { method, data, callId, callerId, lent } = call
       if (typeof method !== 'string' || typeof callId !== 'string' || !callId ||
           typeof callerId !== 'string' || !callerId) {
         output.writeHead(400).end()
@@ -54,8 +54,9 @@ export async function startBotStreamServer({ socketPath, getMessages, getAppId }
       }
       const result = await runMessageStream({
         method, data, callId, callerId, signal, input,
-        getAppId
+        files: leaseFiles(lent), getAppId
       }, messages)
+      if (method === 'telegram.message.sendStream' || method === 'telegram.message.sendRichStream') owners?.recordResult(result, callerId)
       if (!signal.aborted) output.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result) + '\n')
     } catch {
       if (!output.headersSent && !output.destroyed) output.writeHead(500).end()

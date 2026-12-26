@@ -66,16 +66,17 @@ test('mtcute encodes a mixed rich edit and preserves the message keyboard and ma
       formatButtons: inlineButtons,
       telegramFailure: error => { throw error },
       stagingRoot,
-      readDelegated: handle => Readable.from([Buffer.from(handle)])
+      readDelegated: (context, path) => context.files.read(path)
     })
     const data = { ...destination, rich: { format: 'html', body: html, attachments: { old: reused(existing), new: fresh } } }
     const before = structuredClone(data)
     assert.deepEqual(await methods.editRich(data, {
       callId: 'invocation',
-      async request(method, params) {
-        assert.equal(method, 'files.open')
-        assert.deepEqual(params, { callId: 'invocation', path: '/tmp/image.jpg', mode: 'read' })
-        return { handle: bytes }
+      files: {
+        read(path) {
+          assert.equal(path, '/tmp/image.jpg')
+          return Readable.from([Buffer.from(bytes)])
+        }
       }
     }), result)
     assert.deepEqual(data, before)
@@ -107,7 +108,7 @@ test('a stream rich edit can reuse its target attachment without a delegated fil
   const data = { ...destination, rich: { format: 'markdown', body: '![](tg://photo?id=old)', attachments: { old: reused(existing) } } }
   assert.deepEqual(await methods.editRich(data, { streamMode: 'pipe' }), result)
   data.rich.attachments.old = fresh
-  assert.deepEqual(await methods.editRich(data, { streamMode: 'pipe', request: failIfCalled, callId: 'test' }), fail('file_read_failed'))
+  assert.deepEqual(await methods.editRich(data, { streamMode: 'pipe', files: { read: failIfCalled }, callId: 'test' }), fail('file_read_failed'))
 })
 
 test('rich reuse verifies the explicit source and refreshes an expired reference once', async () => {
@@ -204,7 +205,7 @@ test('a rich send preserves a delegated document name and derives retries from f
     stagingRoot,
     readDelegated: () => Readable.from([contents])
   })
-  const call = { callId: 'attempt-1', appId: 'telegram-app', callerId: 'caller', request: async () => ({ handle: 'delegated' }) }
+  const call = { callId: 'attempt-1', appId: 'telegram-app', callerId: 'caller', files: { read: () => assert.fail('readDelegated replaces the lease read') } }
   const data = { chatId: destination.chatId, idempotencyKey: 'same', rich: {
     format: 'html', body: '<tg-document src="tg://document?id=report"></tg-document>',
     attachments: { report: { type: 'document', source: { type: 'file', path: '/tmp/report' },

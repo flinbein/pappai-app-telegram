@@ -189,8 +189,8 @@ test('pappai forwards a single scoped message through the configured mtcute clie
     if (frame.id === 'scoped') resolve(frame)
   }))
   try {
-    deliver({ id: 'scoped', from: 'caller', method: 'telegram.message.forward',
-      data: { source: { ...source, messageIds: [501] }, destination } })
+    deliver({ id: 'scoped', method: 'telegram.message.forward', params: {
+      input: { source: { ...source, messageIds: [501] }, destination }, call: { id: 'call-scoped', from: 'caller', lent: null } } })
     assert.deepEqual(await result, { id: 'scoped', result: { ok: true, messages: [{ ...destination, messageId: 801 }] } })
     assert.equal(calls.at(-1)._, 'messages.forwardMessages')
     assert.equal(calls.at(-1).topMsgId, 9)

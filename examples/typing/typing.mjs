@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
-import { withProcessRpc } from '../../src/process-rpc.mjs'
+import { parseChannelRecord, withProcessRpc } from '../../src/process-rpc.mjs'
 
 const refreshMs = 4000
 const callTimeoutMs = 10000
@@ -48,14 +48,13 @@ export async function runTypingProcess({ input, output, config, timers = { setTi
     }
     const data = { ...address, action: status === 'working' ? 'typing' : 'cancel' }
     output.write(JSON.stringify({ id, method: 'call', params: {
-      node: botId, method: 'telegram.chat.setAction', data, timeoutMs: callTimeoutMs
+      node: botId, method: 'telegram.chat.setAction', input: data
     } }) + '\n')
   }
 
   lines.on('line', line => {
-    let record
-    try { record = JSON.parse(line) } catch { return }
-    if (record?.event === eventName && record.from === agentId && record.data?.session === session) {
+    const record = parseChannelRecord(line)
+    if (record?.kind === 'event' && record.name === eventName && record.from === agentId && record.data?.session === session) {
       const next = record.data?.status
       if ((next === 'working' || next === 'idle') && next !== status) {
         status = next
@@ -66,9 +65,7 @@ export async function runTypingProcess({ input, output, config, timers = { setTi
       }
       return
     }
-    if (typeof record?.id === 'string' && (Object.hasOwn(record, 'result') || Object.hasOwn(record, 'error'))) {
-      finishCall(record.id)
-    }
+    if (record?.kind === 'reply') finishCall(record.id)
   })
   const stop = () => lines.close()
   input.once('close', stop)
@@ -91,7 +88,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       topicId: process.env.TELEGRAM_TOPIC_ID
     } }))
   } catch {
-    process.stderr.write('Telegram typing example could not start. Check its APP options.\n')
+    process.stderr.write('Telegram typing example could not start. Check the values of its manifest.\n')
     process.exitCode = 1
   }
 }

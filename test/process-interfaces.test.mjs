@@ -25,7 +25,7 @@ test('authorizer child receives token only on stdin and must exit successfully',
   const options = { authorizerId: 'authorizer', token: '42:secret', env: { PATH: '/bin', TELEGRAM_BOT_TOKEN: '42:secret' } }
   assert.deepEqual(await requestSession(options, (program, args, setup) => {
     assert.equal(program, 'pappai')
-    assert.deepEqual(args, ['cli', '--pipe', 'authorizer', 'telegram.auth.createBotSession', '{}'])
+    assert.deepEqual(args, ['call', 'authorizer', 'telegram.auth.createBotSession', '{}', '--stdin', '--stdout'])
     assert.deepEqual(setup.env, { PATH: '/bin' })
     return childProcess(JSON.stringify(packet), 0, bytes => { input = bytes })
   }), packet)
@@ -112,22 +112,24 @@ test('bot process resolves an incoming update publication after the controller a
   }
 })
 
-test('bot process correlates delegation replies and uses trusted caller/APP IDs for retry', async () => {
+test('bot process uses trusted caller/APP IDs for retry, lends files through call.lent and records owners', async () => {
   const input = new PassThrough()
   const output = new PassThrough()
   const frames = []
   const pending = new Map()
+  const recorded = []
   const result = id => new Promise(resolve => pending.set(id, resolve))
   const deliver = record => input.write(JSON.stringify(record) + '\n')
   output.on('data', bytes => {
     const frame = JSON.parse(bytes.toString())
     if (frame.method) frames.push(frame)
     if (frame.method === 'me') deliver({ id: frame.id, result: { id: 'my-app' } })
-    if (frame.method === 'files.copy') deliver({ id: frame.id, result: { bytesCopied: 8 } })
-    pending.get(frame.id)?.(frame.result)
+    pending.get(frame.id)?.(frame.result ?? frame.error)
   })
   const done = runBotProcess({
     input, output,
+    leaseFiles: lent => lent ? { lent, async writeFrom(path) { return path === '/files/out.bin' ? 8 : 0 } } : null,
+    owners: { recordResult: (result, owner) => recorded.push([result.message.messageId, owner]), prune() {} },
     createConnection() {
       return {
         async start() {}, async stop() {},
@@ -136,29 +138,31 @@ test('bot process correlates delegation replies and uses trusted caller/APP IDs 
             assert.equal(context.appId, 'my-app')
             assert.equal(context.callerId, 'trusted-origin')
             assert.equal(context.callId, 'follow-up')
+            assert.equal(context.files, null)
             assert.equal(data.retryOfCallId, 'first')
-            return { ok: true }
+            return { ok: true, message: { chatId: '-100', messageId: 7 } }
           },
           media: { async download(data, context) {
-            const copied = await context.copyFile({
-              callId: context.callId, from: { self: '/tmp/attachment' }, to: { caller: data.destinationPath }
-            })
-            return { ok: true, bytesWritten: copied.bytesCopied }
+            assert.equal(context.files.lent, 'lent-1')
+            return { ok: true, bytesWritten: await context.files.writeFrom(data.destinationPath, '/tmp/attachment') }
           } }
         }
       }
     }
   })
-  const sent = result('follow-up')
-  const download = result('download')
-  deliver({ id: 'follow-up', from: 'trusted-origin', method: 'telegram.message.send', data: { retryOfCallId: 'first' } })
-  deliver({ id: 'download', from: 'reader', method: 'telegram.media.download', data: { destinationPath: '/files/out.bin' } })
-  assert.deepEqual(await sent, { ok: true })
+  const sent = result(1)
+  const download = result(2)
+  const unknown = result(3)
+  deliver({ id: 1, method: 'telegram.message.send', params: { input: { retryOfCallId: 'first' },
+    call: { id: 'follow-up', from: 'trusted-origin', lent: null } } })
+  deliver({ id: 2, method: 'telegram.media.download', params: { input: { destinationPath: '/files/out.bin' },
+    call: { id: 'download', from: 'reader', lent: 'lent-1' } } })
+  deliver({ id: 3, method: 'telegram.nothing', params: { input: {}, call: { id: 'x', from: 'reader' } } })
+  assert.deepEqual(await sent, { ok: true, message: { chatId: '-100', messageId: 7 } })
   assert.deepEqual(await download, { ok: true, bytesWritten: 8 })
-  assert.deepEqual(frames.map(frame => frame.method), ['me', 'files.copy'])
-  assert.deepEqual(frames[1].params, {
-    callId: 'download', from: { self: '/tmp/attachment' }, to: { caller: '/files/out.bin' }
-  })
+  assert.equal((await unknown).code, 'telegram.unknown_method')
+  assert.deepEqual(frames.map(frame => frame.method), ['me'])
+  assert.deepEqual(recorded, [[7, 'trusted-origin']])
   input.end()
   await done
 })

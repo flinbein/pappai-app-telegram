@@ -24,7 +24,7 @@ function fixture(options = config) {
   const send = record => input.write(JSON.stringify(record) + '\n')
   return {
     requests, active, send,
-    status(status, from = config.agentId, data = {}) { send({ event: eventName, from, data: { status, session: config.session, ...data } }) },
+    status(status, from = config.agentId, data = {}) { send({ method: '$.event', params: { name: eventName, from, data: { status, session: config.session, ...data } } }) },
     reply(index, result = { ok: true }) { send({ id: requests[index].id, result }) },
     refresh() { return [...active].find(timer => timer.delay === 4000) },
     fire(handle) { active.delete(handle); handle.callback() },
@@ -41,14 +41,14 @@ test('typing renews a verified working status once per refresh and cancels on id
     await setImmediate()
     assert.equal(app.requests.length, 1)
     assert.deepEqual(app.requests[0].params, {
-      node: config.botId, method: 'telegram.chat.setAction', timeoutMs: 10000,
-      data: { chatId: config.chatId, topicId: 42, action: 'typing' }
+      node: config.botId, method: 'telegram.chat.setAction',
+      input: { chatId: config.chatId, topicId: 42, action: 'typing' }
     })
     const refresh = app.refresh()
     app.reply(0)
     await setImmediate()
     app.fire(refresh)
-    assert.equal(app.requests[1].params.data.action, 'typing')
+    assert.equal(app.requests[1].params.input.action, 'typing')
     const stale = app.refresh()
     app.status('idle', config.agentId, { session: 'other-topic' })
     assert.ok(app.refresh())
@@ -61,7 +61,7 @@ test('typing renews a verified working status once per refresh and cancels on id
     app.reply(0)
     app.reply(1)
     await setImmediate()
-    assert.deepEqual(app.requests.map(item => item.params.data.action), ['typing', 'typing', 'cancel'])
+    assert.deepEqual(app.requests.map(item => item.params.input.action), ['typing', 'typing', 'cancel'])
   } finally {
     await app.close()
   }
@@ -83,7 +83,7 @@ test('a late callback from an older working period cannot renew a later period',
     app.reply(2)
     await setImmediate()
     app.fire(stale)
-    assert.deepEqual(app.requests.map(item => item.params.data), [
+    assert.deepEqual(app.requests.map(item => item.params.input), [
       { chatId: config.chatId, action: 'typing' },
       { chatId: config.chatId, action: 'cancel' },
       { chatId: config.chatId, action: 'typing' }

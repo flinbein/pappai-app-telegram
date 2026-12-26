@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
+import { errorRecord, parseChannelRecord } from './process-rpc.mjs'
 
 const lookupTimeoutMs = 15_000
 const maxLookups = 8
@@ -44,28 +45,30 @@ export async function runStoreProcess({ store, input, output }) {
       active.add(revision)
       requests.set(id, { job, timer })
       send({ id, method: 'call', params: {
-        node: botAppId, method: 'telegram.message.get', data, timeoutMs: lookupTimeoutMs
+        node: botAppId, method: 'telegram.message.get', input: data
       } })
       if (active.size >= maxLookups) break
     }
   }
 
   function onRecord(record) {
-    if (!record || typeof record !== 'object') return
-    if (record.event === created || record.event === edited) {
-      store.ingest(record.from, record.data, record.event === edited)
-      wake()
-    } else if (record.event === deleted || record.event === unresolved) {
-      if (record.event === deleted && typeof record.data?.chatId !== 'string') return
-      const address = store.remove(record.from, record.event === unresolved ?
-        { messageId: record.data?.messageId } : record.data)
-      if (address) send({
-        id: randomUUID(), method: 'publish', params: { event: 'telegram.history.message.deleted', data: address }
-      })
-    } else if (typeof record.id === 'string') {
-      if (record.method === 'telegram.history.search') send({ id: record.id, result: store.search(record.data) })
-      else if (typeof record.method === 'string') send({ id: record.id, error: { message: 'Unknown method' } })
-      else finish(record.id, record.result, record.error)
+    if (record.kind === 'event') {
+      const { name, from, data } = record
+      if (name === created || name === edited) {
+        store.ingest(from, data, name === edited)
+        wake()
+      } else if (name === deleted || name === unresolved) {
+        if (name === deleted && typeof data?.chatId !== 'string') return
+        const address = store.remove(from, name === unresolved ? { messageId: data?.messageId } : data)
+        if (address) send({
+          id: randomUUID(), method: 'publish', params: { event: 'telegram.history.message.deleted', data: address }
+        })
+      }
+    } else if (record.kind === 'call') {
+      if (record.method === 'telegram.history.search') send({ id: record.id, result: store.search(record.input) })
+      else send(errorRecord(record.id, 'unknown_method', 'Unknown method ' + record.method))
+    } else if (record.kind === 'reply') {
+      finish(record.id, record.result, record.error)
     }
   }
 
@@ -77,9 +80,8 @@ export async function runStoreProcess({ store, input, output }) {
     await new Promise(resolve => {
       lines.once('close', () => { stopping = true; resolve() })
       lines.on('line', line => {
-        let record
-        try { record = JSON.parse(line) } catch { return }
-        safely(() => onRecord(record))
+        const record = parseChannelRecord(line)
+        if (record) safely(() => onRecord(record))
       })
       poll = setInterval(() => safely(wake), 1000)
       safely(wake)

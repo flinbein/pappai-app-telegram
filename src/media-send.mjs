@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { get as httpGet } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { Readable, Transform } from 'node:stream'
@@ -69,29 +68,14 @@ function parseMedia(value, formatText) {
   }
 }
 
-function readCallerFile(handle, signal) {
-  if (typeof handle !== 'string' || !/^[0-9a-f-]{36}$/i.test(handle)) throw Error('Invalid file handle')
-  return new Promise((resolve, reject) => {
-    const request = httpGet({
-      socketPath: process.env.PAPPAI_FILES_SOCKET || '/run/pappai/files',
-      path: '/' + handle,
-      signal
-    }, response => {
-      if (response.statusCode === 200) resolve(response)
-      else {
-        response.destroy()
-        reject(Error('Delegated file read failed'))
-      }
-    })
-    request.once('error', reject)
-  })
+// The caller lends each file for the call (call.lent); the bot reads it through that lease.
+function readCallerFile(context, path, signal) {
+  return context.files.read(path, signal)
 }
 
 async function stageFile(file, target, context, readDelegated, limit, signal) {
   signal.throwIfAborted()
-  const { handle } = await context.request('files.open', { callId: context.callId, path: file.path, mode: 'read' })
-  signal.throwIfAborted()
-  const response = await readDelegated(handle, signal)
+  const response = await readDelegated(context, file.path, signal)
   let fileSize = 0
   const hash = createHash('sha256')
   const inspect = new Transform({
@@ -176,7 +160,7 @@ export function createMediaSendMethods(client, {
     }
     const prepared = await prepareSend(data)
     if (!prepared.ok) return prepared
-    if (typeof context?.request !== 'function' || typeof context?.callId !== 'string') return fail('file_read_failed')
+    if (typeof context?.files?.read !== 'function') return fail('file_read_failed')
     const signal = deadline(context, 120_000)
     let directory
     const staged = []
@@ -281,7 +265,7 @@ export function createMediaSendMethods(client, {
     const files = bindings.filter(binding => binding.file)
     const references = bindings.filter(binding => binding.source)
     if (files.length && (context?.streamMode === 'pipe' ||
-        typeof context?.request !== 'function' || typeof context?.callId !== 'string')) return fail('file_read_failed')
+        typeof context?.files?.read !== 'function')) return fail('file_read_failed')
     const signal = deadline(context, files.length ? 120_000 : 20_000)
     let resolved
     try {

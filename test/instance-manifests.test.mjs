@@ -1,34 +1,51 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { renderManifest } from '../scripts/manifest.mjs'
 
-for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json', 'examples/typing/manifest.json']) {
-  test(filename + ' has exactly one INSTANCE route per declared method', () => {
-    const manifest = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url)))
-    assert.deepEqual(Object.keys(manifest), ['main'])
-    const { settings } = manifest.main
-    const methods = Object.entries(settings.features).filter(([, feature]) => feature.type === 'method')
-    const persistent = Object.values(settings.persistent ?? {}).flatMap(worker => worker.methods ?? [])
-    const triggers = (settings.triggers ?? []).filter(trigger => trigger.method)
-    assert.deepEqual([...persistent, ...triggers.map(trigger => trigger.method)].sort(), methods.map(([name]) => name).sort())
-    for (const [name, feature] of methods.filter(([, entry]) => entry.pipe)) {
-      assert.equal(triggers.find(trigger => trigger.method === name)?.response, 'stdio')
-      assert.equal(feature.command, undefined)
+const apps = ['authorizer', 'bot', 'store', 'actions']
+const read = name => JSON.parse(readFileSync(new URL('../' + name + '.json', import.meta.url)))
+
+// The fields pappai v2 accepts; the controller rejects anything else.
+const handlerFields = new Set(['run', 'persistent', 'autorun', 'subscriptions', 'concurrency', 'queue', 'timeoutMs',
+  'onFailure', 'inheritEnv', 'http'])
+const featureFields = new Set(['type', 'handler', 'description', 'doc', 'version', 'readOnly', 'lease', 'schema',
+  'streams', 'timeoutMs'])
+
+for (const name of [...apps, 'typing']) {
+  test(name + ' renders into a v2 manifest whose features name declared handlers', () => {
+    const values = { AUTHORIZER_APP_ID: 'authorizer-node', AGENT_NODE_ID: 'agent', SESSION: 's', BOT_APP_ID: 'bot', CHAT_ID: '-100' }
+    const { manifest } = renderManifest(name, values, new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+    assert.deepEqual(Object.keys(manifest).sort(), ['features', 'handlers'])
+    assert.doesNotMatch(JSON.stringify(manifest), /@[A-Z_]+@/)
+    for (const [id, handler] of Object.entries(manifest.handlers)) {
+      for (const key of Object.keys(handler)) assert.ok(handlerFields.has(key), id + '.' + key)
+      assert.equal(typeof handler.run.command, 'string', id)
+    }
+    for (const [id, feature] of Object.entries(manifest.features)) {
+      for (const key of Object.keys(feature)) assert.ok(featureFields.has(key), id + '.' + key)
+      if (feature.type === 'method') assert.ok(Object.hasOwn(manifest.handlers, feature.handler), id)
+      // A JSON stdout result and a declared stdout stream exclude each other.
+      if (feature.streams?.stdout) assert.notEqual(manifest.handlers[feature.handler].run.stdout, 'json', id)
     }
   })
 }
 
+test('rendering refuses missing values', () => {
+  assert.throws(() => renderManifest('bot'), /AUTHORIZER_APP_ID/)
+})
+
 test('the agent catalog documents every method and advertises schemas for JSON results and events', () => {
-  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json']) {
-    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
+  for (const name of apps) {
+    const { features } = read(name)
     assert.match(features.telegram.doc, /pappai_help/)
-    for (const [name, feature] of Object.entries(features)) {
-      assert.ok(feature.description && feature.doc, name)
+    for (const [id, feature] of Object.entries(features)) {
+      assert.ok(feature.description && feature.doc, id)
       if (feature.type === 'method') {
-        assert.ok(Object.hasOwn(feature.schema ?? {}, 'input'), name)
-        if (!feature.pipe) assert.ok(Object.hasOwn(feature.schema, 'output'), name)
+        assert.ok(Object.hasOwn(feature.schema ?? {}, 'input'), id)
+        if (!feature.streams?.stdout) assert.ok(Object.hasOwn(feature.schema, 'result'), id)
       } else if (feature.type === 'event') {
-        assert.ok(Object.hasOwn(feature.schema ?? {}, 'data'), name)
+        assert.ok(Object.hasOwn(feature.schema ?? {}, 'data'), id)
       }
     }
   }
@@ -36,23 +53,19 @@ test('the agent catalog documents every method and advertises schemas for JSON r
 
 test('all help entries report the package version', () => {
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
-  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json']) {
-    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
-    for (const [name, feature] of Object.entries(features)) assert.equal(feature.version, version, filename + ' ' + name)
+  for (const name of apps) {
+    for (const [id, feature] of Object.entries(read(name).features)) assert.equal(feature.version, version, name + ' ' + id)
   }
 })
 
-test('every schema compiles under the controller strict JSON Schema settings', async () => {
-  const { default: Ajv2020 } = await import('ajv/dist/2020.js')
-  const { default: addFormats } = await import('ajv-formats')
-  // Mirrors pappai src/policy-schema.ts.
-  const ajv = new Ajv2020({ strict: true, addUsedSchema: false, ownProperties: true })
-  addFormats(ajv)
-  for (const filename of ['authorizer.json', 'bot.json', 'store.json', 'actions.json', 'examples/typing/manifest.json']) {
-    const { features } = JSON.parse(readFileSync(new URL('../' + filename, import.meta.url))).main.settings
-    for (const [name, feature] of Object.entries(features)) {
+test('every schema compiles under the controller strict draft-07 settings', async () => {
+  const { default: Ajv } = await import('ajv')
+  // Mirrors pappai v2: draft-07, strict, no formats.
+  const ajv = new Ajv({ strict: true, addUsedSchema: false, ownProperties: true })
+  for (const name of apps) {
+    for (const [id, feature] of Object.entries(read(name).features)) {
       for (const [part, schema] of Object.entries(feature.schema ?? {})) {
-        assert.doesNotThrow(() => ajv.compile(schema), filename + ' ' + name + ' ' + part)
+        assert.doesNotThrow(() => ajv.compile(schema), name + ' ' + id + ' ' + part)
         ajv.removeSchema(schema)
       }
     }
@@ -60,11 +73,9 @@ test('every schema compiles under the controller strict JSON Schema settings', a
 })
 
 test('topic edit and invite schemas reject empty edits and limited join-request links', async () => {
-  const { default: Ajv2020 } = await import('ajv/dist/2020.js')
-  const { default: addFormats } = await import('ajv-formats')
-  const ajv = new Ajv2020({ strict: true, ownProperties: true })
-  addFormats(ajv)
-  const { features } = JSON.parse(readFileSync(new URL('../bot.json', import.meta.url))).main.settings
+  const { default: Ajv } = await import('ajv')
+  const ajv = new Ajv({ strict: true, ownProperties: true })
+  const { features } = read('bot')
   const edit = ajv.compile(features['telegram.topic.edit'].schema.input)
   const invite = ajv.compile(features['telegram.invite.create'].schema.input)
   const chatId = '-1001234567890'

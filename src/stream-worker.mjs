@@ -15,7 +15,7 @@ export async function runStreamWorker({ socketPath = botStreamSocket, call, inpu
       body = await readBounded(addAbortSignal(signal ? AbortSignal.any([signal, deadline]) : deadline, input), messageStreamLimit)
     } catch {
       await writeResult(output, '{"ok":false,"code":"invalid_input"}\n')
-      return 1
+      return 0
     }
   }
   try {
@@ -36,12 +36,14 @@ export async function runStreamWorker({ socketPath = botStreamSocket, call, inpu
       return 0
     }
     const result = await readBounded(response, 1024 * 1024)
-    const parsed = JSON.parse(result)
+    JSON.parse(result)
+    // The manifest reads stdout as the JSON result, which needs a successful exit; failures are {ok:false} results.
     await writeResult(output, result)
-    return parsed.ok ? 0 : 1
+    return 0
   } catch (error) {
     if (!download && ['ENOENT', 'ECONNREFUSED'].includes(error.code)) {
       await writeResult(output, '{"ok":false,"code":"not_ready"}\n')
+      return 0
     }
     return 1
   }
@@ -53,9 +55,12 @@ function writeResult(output, result) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const [, , method, callId, callerId, data] = process.argv
+    // The manifest passes the pappai call record and its input as JSON arguments.
+    const [, , callJson, inputJson] = process.argv
+    const call = JSON.parse(callJson)
     process.exitCode = await runStreamWorker({
-      call: { method, callId, callerId, data: JSON.parse(data) }, input: process.stdin, output: process.stdout
+      call: { method: call.method, callId: call.id, callerId: call.from, lent: call.lent ?? null, data: JSON.parse(inputJson) },
+      input: process.stdin, output: process.stdout
     })
   } catch {
     process.exitCode = 1
