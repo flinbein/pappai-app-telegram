@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { randomId as deriveRandomId } from './retry.mjs'
 import { BotKeyboard, getMarkedPeerId } from '@mtcute/node'
+import Long from 'long'
 import { disableMessageCallbacks, hasMessageCallback, validCallbacks } from './button-state.mjs'
 
 const created = 'telegram.message.created'
@@ -197,18 +198,69 @@ export function formatText(text, entities) {
   }) }
 }
 
+// Fields of each inline keyboard button type besides type, text, style and iconCustomEmojiId.
+const buttonFields = {
+  url: ['url'], callback: ['data'], copy_text: ['copyText'], disabled: [], web_app: ['url'],
+  switch_inline_query: ['query'], switch_inline_query_current_chat: ['query'],
+  switch_inline_query_chosen_chat: ['query', 'allowUserChats', 'allowBotChats', 'allowGroupChats', 'allowChannelChats']
+}
+const buttonStyles = { primary: 'bgPrimary', success: 'bgSuccess', danger: 'bgDanger' }
+const chosenChatPeers = {
+  allowUserChats: ['inlineQueryPeerTypePM'], allowBotChats: ['inlineQueryPeerTypeBotPM'],
+  allowGroupChats: ['inlineQueryPeerTypeChat', 'inlineQueryPeerTypeMegagroup'], allowChannelChats: ['inlineQueryPeerTypeBroadcast']
+}
+const httpsUrl = value => typeof value === 'string' && value.length > 0 && value.length <= 2048 && /^https:\/\/[^\s]+$/.test(value)
+const inlineQuery = value => typeof value === 'string' && [...value].length <= 256
+
+function inlineButton(button) {
+  const { type, text, style, iconCustomEmojiId, ...fields } = button ?? {}
+  if (!Object.hasOwn(buttonFields, type) || typeof text !== 'string' || !text ||
+      !Object.keys(fields).every(key => buttonFields[type].includes(key))) throw Error()
+  if (style !== undefined && !Object.hasOwn(buttonStyles, style)) throw Error()
+  if (iconCustomEmojiId !== undefined && (typeof iconCustomEmojiId !== 'string' || !/^[1-9][0-9]{0,19}$/.test(iconCustomEmojiId) ||
+      BigInt(iconCustomEmojiId) > 0x7fffffffffffffffn)) throw Error()
+  const options = style === undefined && iconCustomEmojiId === undefined ? undefined : { style: {
+    ...(style !== undefined && { [buttonStyles[style]]: true }),
+    ...(iconCustomEmojiId !== undefined && { icon: Long.fromString(iconCustomEmojiId) })
+  } }
+  switch (type) {
+    case 'url':
+      if (typeof fields.url !== 'string' || !fields.url) throw Error()
+      return BotKeyboard.url(text, fields.url, options)
+    case 'callback':
+      if (typeof fields.data !== 'string' || !fields.data || Buffer.byteLength(fields.data) > 64) throw Error()
+      return BotKeyboard.callback(text, fields.data, options)
+    case 'copy_text':
+      if (typeof fields.copyText !== 'string' || !fields.copyText || [...fields.copyText].length > 256) throw Error()
+      return BotKeyboard.copy({ text, copyText: fields.copyText, ...options })
+    case 'disabled':
+      return BotKeyboard.disabled(text, options)
+    case 'web_app':
+      if (!httpsUrl(fields.url)) throw Error()
+      return BotKeyboard.webView(text, fields.url, options)
+    case 'switch_inline_query':
+    case 'switch_inline_query_current_chat':
+      if (!inlineQuery(fields.query)) throw Error()
+      return BotKeyboard.switchInline(text, { ...options, query: fields.query, currentChat: type === 'switch_inline_query_current_chat' })
+    default: {
+      const { query = '', ...allowed } = fields
+      const peers = Object.entries(allowed).flatMap(([key, value]) => {
+        if (typeof value !== 'boolean') throw Error()
+        return value ? chosenChatPeers[key] : []
+      })
+      if (!inlineQuery(query) || !peers.length) throw Error()
+      return BotKeyboard.switchInline(text, { ...options, query, peerTypes: peers.map(_ => ({ _ })) })
+    }
+  }
+}
+
 export function inlineButtons(buttons, clear = false) {
   if (buttons === undefined) return
   if (!Array.isArray(buttons) || buttons.length > 20) throw Error()
   if (buttons.length === 0 && !clear) return
   return BotKeyboard.inline(buttons.map(row => {
     if (!Array.isArray(row) || row.length < 1 || row.length > 8) throw Error()
-    return row.map(({ type, text, data, url }) => {
-      if (typeof text !== 'string' || !text) throw Error()
-      if (type === 'url' && typeof url === 'string' && url.length) return BotKeyboard.url(text, url)
-      if (type !== 'callback' || typeof data !== 'string' || !data || Buffer.byteLength(data) > 64) throw Error()
-      return BotKeyboard.callback(text, data)
-    })
+    return row.map(inlineButton)
   }))
 }
 

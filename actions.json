@@ -134,10 +134,24 @@
                           "const": "url"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "url": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
                         }
                       },
                       "required": [
@@ -154,16 +168,279 @@
                           "const": "callback"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "data": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
                         }
                       },
                       "required": [
                         "type",
                         "text",
                         "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
                       ],
                       "additionalProperties": false
                     }
@@ -593,10 +870,24 @@
                           "const": "url"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "url": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
                         }
                       },
                       "required": [
@@ -613,16 +904,279 @@
                           "const": "callback"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "data": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
                         }
                       },
                       "required": [
                         "type",
                         "text",
                         "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
                       ],
                       "additionalProperties": false
                     }
@@ -1023,10 +1577,24 @@
                           "const": "url"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "url": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
                         }
                       },
                       "required": [
@@ -1043,16 +1611,279 @@
                           "const": "callback"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "data": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
                         }
                       },
                       "required": [
                         "type",
                         "text",
                         "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
                       ],
                       "additionalProperties": false
                     }
@@ -1484,10 +2315,24 @@
                           "const": "url"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "url": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
                         }
                       },
                       "required": [
@@ -1504,16 +2349,279 @@
                           "const": "callback"
                         },
                         "text": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
                         },
                         "data": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
                         }
                       },
                       "required": [
                         "type",
                         "text",
                         "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
                       ],
                       "additionalProperties": false
                     }

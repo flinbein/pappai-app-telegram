@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createMessageMethods, createMessagePublisher } from '../src/messages.mjs'
+import { BotKeyboard } from '@mtcute/node'
+import { createMessageMethods, createMessagePublisher, inlineButtons } from '../src/messages.mjs'
 
 const chatId = '-1000000000642'
 const peer = { _: 'peerChannel', channelId: 642 }
@@ -150,4 +151,44 @@ test('a message sent without sound is marked silent only in its creation event',
   assert.ok(!('silent' in events[2].data.message))
   const read = await methods.get({ chatId, topicId: 1, messageId: 501 })
   assert.ok(!('silent' in read.message))
+})
+
+test('inline keyboards accept every supported button type with style', () => {
+  const markup = BotKeyboard._convertToTl(inlineButtons([
+    [{ type: 'url', text: 'Open', url: 'https://example.com', style: 'primary' },
+      { type: 'callback', text: 'Go', data: 'go', style: 'danger', iconCustomEmojiId: '5368324170671202286' }],
+    [{ type: 'copy_text', text: 'Copy', copyText: 'secret code' }, { type: 'disabled', text: 'Off' }],
+    [{ type: 'switch_inline_query', text: 'Share', query: 'q' },
+      { type: 'switch_inline_query_current_chat', text: 'Here', query: '' }],
+    [{ type: 'switch_inline_query_chosen_chat', text: 'Pick', query: 'x', allowUserChats: true, allowGroupChats: true },
+      { type: 'web_app', text: 'App', url: 'https://example.com/app', style: 'success' }]
+  ]))
+  const [first, second, third, fourth] = markup.rows.map(row => row.buttons)
+  assert.equal(markup._, 'replyInlineMarkup')
+  assert.equal(first[0].style.bgPrimary, true)
+  assert.equal(first[1].style.bgDanger, true)
+  assert.equal(String(first[1].style.icon), '5368324170671202286')
+  assert.equal(second[0].type._, 'inlineButtonTypeCopy')
+  assert.equal(second[0].type.copyText, 'secret code')
+  assert.equal(second[1].type._, 'inlineButtonTypeDisabled')
+  assert.equal(third[0].type._, 'inlineButtonTypeSwitchInline')
+  assert.equal(third[0].type.query, 'q')
+  assert.ok(!third[0].type.samePeer)
+  assert.equal(third[1].type.samePeer, true)
+  assert.deepEqual(fourth[0].type.peerTypes.map(type => type._),
+    ['inlineQueryPeerTypePM', 'inlineQueryPeerTypeChat', 'inlineQueryPeerTypeMegagroup'])
+  assert.equal(fourth[1].type._, 'inlineButtonTypeWebView')
+  assert.equal(fourth[1].style.bgSuccess, true)
+})
+
+test('a keyboard button with a link style, an unknown type or a foreign field is rejected', () => {
+  for (const button of [
+    { type: 'callback', data: 'x', text: 'a', style: 'link' },
+    { type: 'copy_text', text: 'a', copyText: 'x', url: 'https://example.com' },
+    { type: 'pay', text: 'a' },
+    { type: 'copy_text', text: 'a', copyText: 'x'.repeat(257) },
+    { type: 'callback', text: 'a', data: 'x', iconCustomEmojiId: 'abc' },
+    { type: 'switch_inline_query_chosen_chat', text: 'a', query: 'x' },
+    { type: 'web_app', text: 'a', url: 'http://example.com' }
+  ]) assert.throws(() => inlineButtons([[button]]), undefined, JSON.stringify(button))
 })
