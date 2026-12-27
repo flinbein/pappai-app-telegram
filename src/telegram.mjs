@@ -4,6 +4,7 @@ import { MemoryStorage, NodePlatform, TcpTransport, TelegramClient } from '@mtcu
 import { createMessageMethods, formatText, inlineButtons, telegramFailure } from './messages.mjs'
 import { createMediaMethods, describeAttachments } from './media-download.mjs'
 import { createMediaSendMethods } from './media-send.mjs'
+import { createPlaceMethods } from './places.mjs'
 import { createChatMethods } from './chats.mjs'
 import { createTopicMethods } from './topics.mjs'
 import { createInviteMethods } from './invites.mjs'
@@ -142,7 +143,8 @@ export async function connectBot(packet, { onUpdate, publishMessage = () => {}, 
     return {
       bot,
       messages: {
-        ...messages, ...outgoing, ...createChatMethods(client), ...topics, ...createInviteMethods(client), ...createTransferMethods(client, messages),
+        ...messages, ...outgoing, ...createPlaceMethods(client, { ...messages, formatButtons: inlineButtons, telegramFailure }),
+        ...createChatMethods(client), ...topics, ...createInviteMethods(client), ...createTransferMethods(client, messages),
         pin: pins.pin, unpin: pins.unpin, unpinAll: pins.unpinAll, setReaction: reactions.setReaction,
         sendPoll: polls.sendPoll, closePoll: polls.closePoll,
         answerJoinRequest: joinRequests.answerJoinRequest,

@@ -34,7 +34,7 @@ export async function requestSession({ authorizerId, token, env = process.env },
 
 const prefix = 'telegram.message.'
 const methods = new Map([
-  ...['get', 'send', 'edit', 'disableCallbacks', 'delete', 'sendDice', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich',
+  ...['get', 'send', 'edit', 'disableCallbacks', 'delete', 'sendDice', 'sendLocation', 'sendVenue', 'sendContact', 'sendMedia', 'sendAlbum', 'sendRich', 'editRich',
     'sendRichFromMessage', 'editRichFromMessage', 'copy', 'forward', 'pin', 'unpin', 'unpinAll', 'setReaction']
     .map(name => [prefix + name, name]),
   ['telegram.callback.answer', 'answerCallback'],
@@ -51,7 +51,7 @@ const methods = new Map([
   ['telegram.invite.create', 'createInvite'],
   ['telegram.chat.setAction', 'setChatAction']
 ])
-const sends = new Set(['send', 'sendDice', 'sendPoll', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward', 'createTopic'])
+const sends = new Set(['send', 'sendDice', 'sendLocation', 'sendVenue', 'sendContact', 'sendPoll', 'sendMedia', 'sendAlbum', 'sendRich', 'sendRichFromMessage', 'copy', 'forward', 'createTopic'])
 const notReady = { ok: false, code: 'not_ready' }
 
 export async function runBotProcess({ input, output, createConnection, streamSocket, leaseFiles = createLeaseFiles, owners }) {

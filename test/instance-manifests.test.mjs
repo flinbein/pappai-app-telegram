@@ -97,7 +97,6 @@ test('sends accept a tag and events about owned messages carry it', () => {
   const { features } = read('bot')
   for (const name of taggedSends) {
     const feature = features['telegram.' + name]
-    if (!feature && ['message.sendLocation', 'message.sendVenue', 'message.sendContact'].includes(name)) continue
     const tag = feature.schema.input.properties.tag
     assert.equal(tag?.maxLength, 64, name)
     assert.equal(tag.pattern, '^[A-Za-z0-9_.:-]+$', name)

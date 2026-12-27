@@ -655,7 +655,7 @@
       "type": "document",
       "description": "Read, send, edit and delete messages, and subscribe to message updates.",
       "version": "0.2.0",
-      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Use topicId in method inputs and event permission filters to scope forum access. When sending to a topic in a private bot chat, use both topicId and replyToMessageId from an existing message in that topic. Telegram can expose topic metadata without making its creation message readable. See telegram.message.retries for sends and telegram.message.streams for large text and rich-message bodies."
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Use topicId in method inputs and event permission filters to scope forum access. When sending to a topic in a private bot chat, use both topicId and replyToMessageId from an existing message in that topic. Telegram can expose topic metadata without making its creation message readable. See telegram.message.retries for sends and telegram.message.streams for large text and rich-message bodies. Locations, live locations, venues and contacts cannot go inside a rich message: send them with telegram.message.sendLocation, telegram.message.sendVenue and telegram.message.sendContact."
     },
     "telegram.message.retries": {
       "type": "document",
@@ -3893,6 +3893,2004 @@
           },
           "required": [
             "chatId"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "topicId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "messageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "sentAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "editedAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "outgoing": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "media",
+                        "rich",
+                        "service"
+                      ]
+                    },
+                    "hasFiles": {
+                      "type": "boolean"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "user",
+                            "chat"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]{0,15}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replyToMessageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "bold",
+                              "italic",
+                              "underline",
+                              "strikethrough",
+                              "spoiler",
+                              "code",
+                              "pre",
+                              "textLink"
+                            ]
+                          },
+                          "offset": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 8192
+                          },
+                          "length": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "offset",
+                          "length"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dice": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8
+                        },
+                        "value": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 64
+                        }
+                      },
+                      "required": [
+                        "emoji",
+                        "value"
+                      ]
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "attachmentId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-zA-Z_-]{43}$"
+                          },
+                          "type": {
+                            "enum": [
+                              "photo",
+                              "document"
+                            ]
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "mimeType": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "fileName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "attachmentId",
+                          "type",
+                          "sizeBytes"
+                        ]
+                      }
+                    },
+                    "rich": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "blocks"
+                      ],
+                      "properties": {
+                        "blocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "chatId",
+                    "messageId",
+                    "sentAt",
+                    "outgoing",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ok",
+                "message"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "type": "string"
+                },
+                "retryAfterSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "ok",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    },
+    "telegram.message.sendLocation": {
+      "type": "method",
+      "description": "Send a location or a live location to a Telegram chat.",
+      "handler": "bot",
+      "version": "0.2.0",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set latitude and longitude in degrees and optional horizontalAccuracy in meters (0–1500). Set livePeriod in seconds (60–86400, or 2147483647 for no end) to share a live location; heading (1–360) and proximityAlertRadius (1–100000 meters) apply only to a live location. Optional buttons take the same inline keyboard as telegram.message.send. See telegram.message.retries after an uncertain send.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
+      "schema": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chatId": {
+              "type": "string",
+              "pattern": "^-?[1-9][0-9]{0,15}$"
+            },
+            "topicId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "replyToMessageId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "retryOfCallId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "idempotencyKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "buttons": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "url"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "callback"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "data": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "horizontalAccuracy": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1500
+            },
+            "livePeriod": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 60,
+                  "maximum": 86400
+                },
+                {
+                  "const": 2147483647
+                }
+              ]
+            },
+            "heading": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 360
+            },
+            "proximityAlertRadius": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "chatId",
+            "latitude",
+            "longitude"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "topicId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "messageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "sentAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "editedAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "outgoing": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "media",
+                        "rich",
+                        "service"
+                      ]
+                    },
+                    "hasFiles": {
+                      "type": "boolean"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "user",
+                            "chat"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]{0,15}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replyToMessageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "bold",
+                              "italic",
+                              "underline",
+                              "strikethrough",
+                              "spoiler",
+                              "code",
+                              "pre",
+                              "textLink"
+                            ]
+                          },
+                          "offset": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 8192
+                          },
+                          "length": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "offset",
+                          "length"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dice": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8
+                        },
+                        "value": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 64
+                        }
+                      },
+                      "required": [
+                        "emoji",
+                        "value"
+                      ]
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "attachmentId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-zA-Z_-]{43}$"
+                          },
+                          "type": {
+                            "enum": [
+                              "photo",
+                              "document"
+                            ]
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "mimeType": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "fileName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "attachmentId",
+                          "type",
+                          "sizeBytes"
+                        ]
+                      }
+                    },
+                    "rich": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "blocks"
+                      ],
+                      "properties": {
+                        "blocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "chatId",
+                    "messageId",
+                    "sentAt",
+                    "outgoing",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ok",
+                "message"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "type": "string"
+                },
+                "retryAfterSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "ok",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    },
+    "telegram.message.sendVenue": {
+      "type": "method",
+      "description": "Send a venue with a name and an address to a Telegram chat.",
+      "handler": "bot",
+      "version": "0.2.0",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set latitude, longitude, title and address. provider, venueId and venueType are optional, for example provider foursquare or gplaces with its venue ID. Optional buttons take the same inline keyboard as telegram.message.send. See telegram.message.retries after an uncertain send.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
+      "schema": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chatId": {
+              "type": "string",
+              "pattern": "^-?[1-9][0-9]{0,15}$"
+            },
+            "topicId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "replyToMessageId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "retryOfCallId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "idempotencyKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "buttons": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "url"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "callback"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "data": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "address": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "venueId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "venueType": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "chatId",
+            "latitude",
+            "longitude",
+            "title",
+            "address"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "chatId": {
+                      "type": "string",
+                      "pattern": "^-?[1-9][0-9]{0,15}$"
+                    },
+                    "topicId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "messageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "sentAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "editedAt": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "outgoing": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "media",
+                        "rich",
+                        "service"
+                      ]
+                    },
+                    "hasFiles": {
+                      "type": "boolean"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "user",
+                            "chat"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^-?[1-9][0-9]{0,15}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replyToMessageId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "bold",
+                              "italic",
+                              "underline",
+                              "strikethrough",
+                              "spoiler",
+                              "code",
+                              "pre",
+                              "textLink"
+                            ]
+                          },
+                          "offset": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 8192
+                          },
+                          "length": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "offset",
+                          "length"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dice": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8
+                        },
+                        "value": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 64
+                        }
+                      },
+                      "required": [
+                        "emoji",
+                        "value"
+                      ]
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "attachmentId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-zA-Z_-]{43}$"
+                          },
+                          "type": {
+                            "enum": [
+                              "photo",
+                              "document"
+                            ]
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "mimeType": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "fileName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1024
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "attachmentId",
+                          "type",
+                          "sizeBytes"
+                        ]
+                      }
+                    },
+                    "rich": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "blocks"
+                      ],
+                      "properties": {
+                        "blocks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "chatId",
+                    "messageId",
+                    "sentAt",
+                    "outgoing",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "ok",
+                "message"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "type": "string"
+                },
+                "retryAfterSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "ok",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    },
+    "telegram.message.sendContact": {
+      "type": "method",
+      "description": "Send a phone contact to a Telegram chat.",
+      "handler": "bot",
+      "version": "0.2.0",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set phoneNumber and firstName (up to 64 characters each), and optionally lastName and a vcard of up to 2048 bytes. Optional buttons take the same inline keyboard as telegram.message.send. See telegram.message.retries after an uncertain send.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
+      "schema": {
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chatId": {
+              "type": "string",
+              "pattern": "^-?[1-9][0-9]{0,15}$"
+            },
+            "topicId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "replyToMessageId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "retryOfCallId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "idempotencyKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "buttons": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "url"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "callback"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "data": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "data"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "copy_text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "copyText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "copyText"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_current_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "query"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "switch_inline_query_chosen_chat"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "query": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "allowUserChats": {
+                          "type": "boolean"
+                        },
+                        "allowBotChats": {
+                          "type": "boolean"
+                        },
+                        "allowGroupChats": {
+                          "type": "boolean"
+                        },
+                        "allowChannelChats": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false,
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "allowUserChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowUserChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowBotChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowBotChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowGroupChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowGroupChats"
+                          ]
+                        },
+                        {
+                          "properties": {
+                            "allowChannelChats": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "allowChannelChats"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "web_app"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 9,
+                          "maxLength": 2048,
+                          "pattern": "^https://\\S+$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "const": "disabled"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "style": {
+                          "enum": [
+                            "primary",
+                            "success",
+                            "danger"
+                          ]
+                        },
+                        "iconCustomEmojiId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "phoneNumber": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "firstName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "lastName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "vcard": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "chatId",
+            "phoneNumber",
+            "firstName"
           ]
         },
         "result": {
