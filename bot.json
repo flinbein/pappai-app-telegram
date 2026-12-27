@@ -4285,7 +4285,7 @@
       "description": "Send media from a caller file. Lend its path for the call (read in pappai_call, --read in pappai call).",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Set media.source to {type:\"file\",path:\"/absolute/path\"} and choose the Telegram media type in media.type. Up to 256 MiB may be staged per call. When sending to a topic in a private bot chat, specify both topicId and replyToMessageId from an existing message in the topic, as in the example. For a chat without topics, omit both fields. See telegram.message.retries.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendMedia\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"media\": {\n      \"type\": \"photo\",\n      \"source\": {\n        \"type\": \"file\",\n        \"path\": \"/tmp/lighthouse.png\"\n      }\n    }\n  },\n  \"read\": [\n    \"/tmp/lighthouse.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Set media.source to {type:\"file\",path:\"/absolute/path\"} and choose the Telegram media type in media.type. Up to 256 MiB may be staged per call. When sending to a topic in a private bot chat, specify both topicId and replyToMessageId from an existing message in the topic, as in the example. For a chat without topics, omit both fields. See telegram.message.retries.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendMedia\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"media\": {\n      \"type\": \"photo\",\n      \"source\": {\n        \"type\": \"file\",\n        \"path\": \"/tmp/lighthouse.png\"\n      }\n    }\n  },\n  \"read\": [\n    \"/tmp/lighthouse.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nA media source is {type:\"file\",path} for a file you lend for the call, {type:\"url\",url} for an https URL that Telegram downloads itself (up to 5 MB for photos and 20 MB for other files), or {type:\"fileId\",fileId} for a Bot API file_id of this bot. The file_id kind must match type: a photo file_id for photo, a document-like file_id for the other types.",
       "schema": {
         "input": {
           "type": "object",
@@ -4960,22 +4960,63 @@
           ],
           "$defs": {
             "source": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "const": "file"
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 4096,
+                      "pattern": "^/"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "path"
+                  ]
                 },
-                "path": {
-                  "type": "string",
-                  "minLength": 2,
-                  "maxLength": 4096,
-                  "pattern": "^/"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "url"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 9,
+                      "maxLength": 2048,
+                      "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "fileId"
+                    },
+                    "fileId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "fileId"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "type",
-                "path"
               ]
             },
             "caption": {
@@ -5311,7 +5352,7 @@
       "description": "Send 2 to 10 compatible attachments read from delegated caller files.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Lend every source file the same way. Supply 2 to 10 items in display order. Photos and videos can be mixed; use only audio items or only document items for those album types. The combined upload limit is 256 MiB. Keep item order, content and files identical across retries. See telegram.message.retries.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
+      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Lend every source file the same way. Supply 2 to 10 items in display order. Photos and videos can be mixed; use only audio items or only document items for those album types. The combined upload limit is 256 MiB. Keep item order, content and files identical across retries. See telegram.message.retries.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nA media source is {type:\"file\",path} for a file you lend for the call, {type:\"url\",url} for an https URL that Telegram downloads itself (up to 5 MB for photos and 20 MB for other files), or {type:\"fileId\",fileId} for a Bot API file_id of this bot. The file_id kind must match type: a photo file_id for photo, a document-like file_id for the other types.",
       "schema": {
         "input": {
           "type": "object",
@@ -5502,22 +5543,63 @@
           ],
           "$defs": {
             "source": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "type": {
-                  "const": "file"
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 4096,
+                      "pattern": "^/"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "path"
+                  ]
                 },
-                "path": {
-                  "type": "string",
-                  "minLength": 2,
-                  "maxLength": 4096,
-                  "pattern": "^/"
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "url"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 9,
+                      "maxLength": 2048,
+                      "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "fileId"
+                    },
+                    "fileId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "fileId"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "type",
-                "path"
               ]
             },
             "caption": {
@@ -5858,7 +5940,7 @@
       "description": "Send a Telegram rich message from Markdown or HTML.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set rich to {format,body} with markdown or html as the format. Supply inline buttons separately. See telegram.message.retries and telegram.message.sendRichStream. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. Use telegram.message.sendRichFromMessage to use an attachment already present on a different message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"file\",\n            \"path\": \"/workspace/photo.png\"\n          }\n        }\n      }\n    }\n  },\n  \"read\": [\n    \"/workspace/photo.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set rich to {format,body} with markdown or html as the format. Supply inline buttons separately. See telegram.message.retries and telegram.message.sendRichStream. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. Use telegram.message.sendRichFromMessage to use an attachment already present on a different message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"file\",\n            \"path\": \"/workspace/photo.png\"\n          }\n        }\n      }\n    }\n  },\n  \"read\": [\n    \"/workspace/photo.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",
@@ -5915,27 +5997,72 @@
                       "type": {
                         "enum": [
                           "photo",
-                          "document"
+                          "document",
+                          "video",
+                          "animation",
+                          "audio",
+                          "voice"
                         ]
                       },
                       "source": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "const": "file"
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "file"
+                              },
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4096,
+                                "pattern": "^/"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "path"
+                            ],
+                            "additionalProperties": false
                           },
-                          "path": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 4096,
-                            "pattern": "^/"
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "url": {
+                                "type": "string",
+                                "minLength": 9,
+                                "maxLength": 2048,
+                                "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "fileId"
+                              },
+                              "fileId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "fileId"
+                            ],
+                            "additionalProperties": false
                           }
-                        },
-                        "required": [
-                          "type",
-                          "path"
-                        ],
-                        "additionalProperties": false
+                        ]
                       },
                       "fileName": {
                         "type": "string",
@@ -6566,7 +6693,7 @@
       "description": "Edit the bot’s rich message using Markdown or HTML.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Pass the address of the bot’s rich message and set rich to {format,body} with markdown or html as the format. Omit buttons to preserve the keyboard or set buttons: [] to clear it. Use telegram.message.editRichStream for larger bodies. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. To keep or reposition a file from this same message, set the attachment source to {type:\"message\",attachmentId} using an ID returned by telegram.message.get. The rich body replaces the previous rich content in full. Use telegram.message.editRichFromMessage to bring an attachment from another message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.editRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Pass the address of the bot’s rich message and set rich to {format,body} with markdown or html as the format. Omit buttons to preserve the keyboard or set buttons: [] to clear it. Use telegram.message.editRichStream for larger bodies. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. To keep or reposition a file from this same message, set the attachment source to {type:\"message\",attachmentId} using an ID returned by telegram.message.get. The rich body replaces the previous rich content in full. Use telegram.message.editRichFromMessage to bring an attachment from another message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.editRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",
@@ -6613,7 +6740,11 @@
                       "type": {
                         "enum": [
                           "photo",
-                          "document"
+                          "document",
+                          "video",
+                          "animation",
+                          "audio",
+                          "voice"
                         ]
                       },
                       "source": {
@@ -6651,6 +6782,43 @@
                             "required": [
                               "type",
                               "attachmentId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "url": {
+                                "type": "string",
+                                "minLength": 9,
+                                "maxLength": 2048,
+                                "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "fileId"
+                              },
+                              "fileId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "fileId"
                             ],
                             "additionalProperties": false
                           }
@@ -7877,7 +8045,7 @@
       "description": "Send rich content using an attachment from a permitted source message.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call).\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call).\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",
@@ -7934,7 +8102,11 @@
                       "type": {
                         "enum": [
                           "photo",
-                          "document"
+                          "document",
+                          "video",
+                          "animation",
+                          "audio",
+                          "voice"
                         ]
                       },
                       "source": {
@@ -7972,6 +8144,43 @@
                             "required": [
                               "type",
                               "attachmentId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "url": {
+                                "type": "string",
+                                "minLength": 9,
+                                "maxLength": 2048,
+                                "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "fileId"
+                              },
+                              "fileId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "fileId"
                             ],
                             "additionalProperties": false
                           }
@@ -8443,7 +8652,7 @@
       "description": "Replace rich content using an attachment from a permitted source message.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call). To keep an attachment from the edited message itself, use {type:\"target\",attachmentId}. The rich body replaces the previous content in full.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.editRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call). To keep an attachment from the edited message itself, use {type:\"target\",attachmentId}. The rich body replaces the previous content in full.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.editRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"messageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nInline buttons: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",
@@ -8490,7 +8699,11 @@
                       "type": {
                         "enum": [
                           "photo",
-                          "document"
+                          "document",
+                          "video",
+                          "animation",
+                          "audio",
+                          "voice"
                         ]
                       },
                       "source": {
@@ -8545,6 +8758,43 @@
                             "required": [
                               "type",
                               "attachmentId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "url"
+                              },
+                              "url": {
+                                "type": "string",
+                                "minLength": 9,
+                                "maxLength": 2048,
+                                "pattern": "^https://[^\\s/]+(/\\S*)?$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "fileId"
+                              },
+                              "fileId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "fileId"
                             ],
                             "additionalProperties": false
                           }
@@ -9381,7 +9631,7 @@
       "description": "Send a rich message with a UTF-8 JSON body on stdin; the call returns the result.",
       "handler": "stream",
       "version": "0.2.0",
-      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"rich\":{\"format\":\"markdown\",\"body\":\"**Update received.**\"}} with optional buttons. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons in the stdin body: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"rich\":{\"format\":\"markdown\",\"body\":\"**Update received.**\"}} with optional buttons. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.\n\nInline buttons in the stdin body: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",
@@ -9687,7 +9937,7 @@
       "description": "Edit a rich message with a UTF-8 JSON body on stdin; the call returns the result.",
       "handler": "stream",
       "version": "0.2.0",
-      "doc": "Put chatId, messageId and optional topicId in input. Send a body with rich: {format,body} and optional buttons. Use markdown or html. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call. To keep a file already attached to the edited message, include rich.attachments with a source {type:\"message\",attachmentId} in the JSON body.\n\nInline buttons in the stdin body: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.",
+      "doc": "Put chatId, messageId and optional topicId in input. Send a body with rich: {format,body} and optional buttons. Use markdown or html. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call. To keep a file already attached to the edited message, include rich.attachments with a source {type:\"message\",attachmentId} in the JSON body.\n\nInline buttons in the stdin body: each has type, text, optional style (primary, success or danger) and optional iconCustomEmojiId. Types: url {url}, callback {data, up to 64 bytes}, copy_text {copyText, up to 256 characters}, switch_inline_query and switch_inline_query_current_chat {query, may be empty}, switch_inline_query_chosen_chat {query?, allowUserChats?, allowBotChats?, allowGroupChats?, allowChannelChats?; at least one allow flag}, web_app {https url, private chats only} and disabled. Up to 20 rows of up to 8 buttons.\n\nAn attachment type is photo, document, video, animation, audio or voice; reference it in the body as tg://photo?id=NAME, tg://video?id=NAME, tg://audio?id=NAME or tg://document?id=NAME. Its source can also be {type:\"url\",url} (https) or {type:\"fileId\",fileId}. A public https URL can also go straight into the body without an attachment: <img src>, <video src>, <audio src>, <tg-document src>. A map needs no attachment: <tg-map lat=\"…\" long=\"…\" zoom=\"…\"/> (HTML only).",
       "schema": {
         "input": {
           "type": "object",

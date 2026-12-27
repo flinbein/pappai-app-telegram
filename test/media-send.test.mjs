@@ -7,6 +7,7 @@ import test from 'node:test'
 import Long from 'long'
 import { createMediaSendMethods, runMessageStream } from '../src/media-send.mjs'
 import { createTelegramClient } from '../src/telegram.mjs'
+import { Photo, RawDocument } from '@mtcute/node'
 
 const address = { chatId: '-1001234567890', topicId: 31, replyToMessageId: 24 }
 const media = { type: 'photo', source: { type: 'file', path: '/tmp/image.jpg' }, caption: { text: '📎 file' } }
@@ -243,4 +244,66 @@ test('message stream rejects injected address, rich payload through a text metho
     }, { send: () => assert.fail('Unexpected Telegram write') })
     assert.deepEqual(result, fail('invalid_input'))
   }
+})
+
+const photoFileId = new Photo({ _: 'photo', id: Long.fromInt(11), accessHash: Long.fromInt(22), fileReference: Uint8Array.of(1, 2),
+  date: 1, dcId: 2, sizes: [{ _: 'photoSize', type: 'y', w: 10, h: 10, size: 100 }] }).fileId
+const videoFileId = new RawDocument({ _: 'document', id: Long.fromInt(33), accessHash: Long.fromInt(44), fileReference: Uint8Array.of(3),
+  date: 1, mimeType: 'video/mp4', size: Long.fromInt(5), dcId: 2, attributes: [{ _: 'documentAttributeVideo', duration: 1, w: 2, h: 2 }] }).fileId
+
+function remoteMethods(sentInputs, payloads) {
+  return createMediaSendMethods({
+    async sendMedia(_, input) { sentInputs.push(input); return 53 }
+  }, {
+    prepareSend: async () => verified,
+    completeSend: async () => sent,
+    formatText: text => text,
+    formatButtons: () => undefined,
+    randomId: (_, data, ctx, payload) => { payloads.push(payload); return 'stable' },
+    readDelegated: () => assert.fail('A remote source reads no caller file')
+  })
+}
+
+test('media from a URL or a file_id is sent without reading a caller file', async () => {
+  const inputs = []
+  const methods = remoteMethods(inputs, [])
+  const call = { ...context }
+  assert.deepEqual(await methods.sendMedia({ ...address,
+    media: { type: 'photo', source: { type: 'url', url: 'https://example.com/a.jpg' } } }, call), sent)
+  assert.deepEqual(await methods.sendMedia({ ...address,
+    media: { type: 'photo', source: { type: 'fileId', fileId: photoFileId } } }, call), sent)
+  assert.deepEqual(await methods.sendMedia({ ...address,
+    media: { type: 'video', source: { type: 'fileId', fileId: videoFileId } } }, call), sent)
+  assert.equal(inputs[0].type, 'photo')
+  assert.equal(inputs[0].file, 'https://example.com/a.jpg')
+  assert.equal(inputs[1].file, photoFileId)
+  assert.equal(inputs[2].file, videoFileId)
+})
+
+test('a non-https URL or a malformed or mismatched file_id is rejected before any Telegram call', async () => {
+  const inputs = []
+  const methods = remoteMethods(inputs, [])
+  for (const source of [
+    { type: 'url', url: 'http://example.com/a.jpg' },
+    { type: 'url', url: 'file:///etc/passwd' },
+    { type: 'url', url: 'https://example.com/' + 'a'.repeat(2048) },
+    { type: 'fileId', fileId: 'zzz' },
+    { type: 'fileId', fileId: videoFileId },
+    { type: 'url', url: 'https://example.com/a.jpg', path: '/tmp/a' }
+  ]) {
+    assert.deepEqual(await methods.sendMedia({ ...address, media: { type: 'photo', source } }, context), fail('invalid_input'),
+      JSON.stringify(source))
+  }
+  assert.deepEqual(inputs, [])
+})
+
+test('a retried remote media send derives the same random id payload from its source', async () => {
+  const payloads = []
+  const methods = remoteMethods([], payloads)
+  const data = { ...address, media: { type: 'photo', source: { type: 'url', url: 'https://example.com/a.jpg' } } }
+  await methods.sendMedia(data, context)
+  await methods.sendMedia(data, { ...context, callId: 'again' })
+  await methods.sendMedia({ ...data, media: { type: 'photo', source: { type: 'url', url: 'https://example.com/b.jpg' } } }, context)
+  assert.deepEqual(payloads[0], payloads[1])
+  assert.notDeepEqual(payloads[0], payloads[2])
 })

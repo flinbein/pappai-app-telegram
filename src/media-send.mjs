@@ -6,6 +6,7 @@ import { join, posix } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { finished, pipeline } from 'node:stream/promises'
 import { Message, PeersIndex, inputTextToTl } from '@mtcute/node'
+import { fileIdToInputDocument, fileIdToInputPhoto } from '@mtcute/core/utils.js'
 import { readBounded } from './bootstrap.mjs'
 import { isExpiredFileReference, reusableAttachments } from './media-download.mjs'
 
@@ -36,17 +37,34 @@ const mediaFields = {
   sticker: { isAnimated: flag, alt: shortText }
 }
 
+const httpsUrl = value => typeof value === 'string' && value.length <= 2048 && /^https:\/\/[^\s/]+(?:\/\S*)?$/.test(value)
+const filePath = value => typeof value === 'string' && value.startsWith('/') && value !== '/' && !value.endsWith('/') &&
+  posix.normalize(value) === value && !value.includes('\0')
+
+// A media source: a caller file lent for the call, an HTTPS URL that Telegram downloads, or a Bot API file_id.
+function parseSource(source, type) {
+  if (only(source, ['type', 'path']) && source.type === 'file' && filePath(source.path)) return { kind: 'file', path: source.path }
+  if (only(source, ['type', 'url']) && source.type === 'url' && httpsUrl(source.url)) return { kind: 'url', remote: source.url }
+  if (only(source, ['type', 'fileId']) && source.type === 'fileId' && typeof source.fileId === 'string' &&
+      source.fileId.length > 0 && source.fileId.length <= 256) {
+    let inputId
+    // A file_id of another kind, such as a photo for a video, throws here.
+    try { inputId = type === 'photo' ? fileIdToInputPhoto(source.fileId) : fileIdToInputDocument(source.fileId) }
+    catch { throw Error('Invalid file_id') }
+    return { kind: 'fileId', remote: source.fileId, inputId }
+  }
+  throw Error('Invalid media source')
+}
+
 function parseMedia(value, formatText) {
   const { type, source, caption, fileName, mimeType, ...fields } = value ?? {}
-  if (!Object.hasOwn(mediaFields, type) || !only(fields, Object.keys(mediaFields[type])) ||
-      !only(source, ['type', 'path']) || source.type !== 'file' || typeof source.path !== 'string' ||
-      !source.path.startsWith('/') || source.path === '/' || source.path.endsWith('/') ||
-      posix.normalize(source.path) !== source.path || source.path.includes('\0')) throw Error('Invalid media source')
+  if (!Object.hasOwn(mediaFields, type) || !only(fields, Object.keys(mediaFields[type]))) throw Error('Invalid media source')
+  const origin = parseSource(source, type)
   for (const [field, fieldValue] of Object.entries(fields)) {
     if (!mediaFields[type][field](fieldValue)) throw Error('Invalid media parameter')
   }
-  const name = fileName ?? posix.basename(source.path)
-  if (!shortText(name) || /[/\\]/.test(name) || name === '.' || name === '..' ||
+  const name = fileName ?? (origin.path === undefined ? undefined : posix.basename(origin.path))
+  if ((name !== undefined && (!shortText(name) || /[/\\]/.test(name) || name === '.' || name === '..')) ||
       (mimeType !== undefined && (!shortText(mimeType) || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType)))) {
     throw Error('Invalid media metadata')
   }
@@ -54,14 +72,15 @@ function parseMedia(value, formatText) {
       typeof caption.text !== 'string' || [...caption.text].length > 1024)) throw Error('Invalid caption')
   const formattedCaption = caption === undefined ? undefined : formatText(caption.text, caption.entities)
   return {
-    path: source.path,
+    ...origin,
     publicType: type,
     media: {
       type: ['animation', 'videoNote'].includes(type) ? 'video' : type,
       ...fields,
       ...(type === 'animation' && { isAnimated: true }),
       ...(type === 'videoNote' && { isRound: true }),
-      fileName: name,
+      ...(name !== undefined && { fileName: name }),
+      ...(origin.remote !== undefined && { file: origin.remote }),
       ...(mimeType !== undefined && { fileMime: mimeType }),
       ...(formattedCaption !== undefined && { caption: formattedCaption })
     }
@@ -93,6 +112,7 @@ async function stageFile(file, target, context, readDelegated, limit, signal) {
   return { input: { ...file.media, file: contents, fileSize }, contentHash: hash.digest('hex') }
 }
 
+const richTypes = ['photo', 'document', 'video', 'animation', 'audio', 'voice']
 function richContent(value, sourceTypes) {
   if (!only(value, ['format', 'body', 'attachments']) || !['markdown', 'html'].includes(value.format) ||
       typeof value.body !== 'string' || !value.body.trim() || Buffer.byteLength(value.body) > messageStreamLimit) {
@@ -107,10 +127,10 @@ function richContent(value, sourceTypes) {
   if (entries.length > 50) throw Error('Too many attachment bindings')
   const bindings = entries.map(([name, value]) => {
     if (!/^[\w-]{1,64}$/.test(name) || !only(value, ['type', 'source', 'fileName', 'mimeType']) ||
-        !['photo', 'document'].includes(value.type) || !sourceTypes.includes(value.source?.type)) {
+        !richTypes.includes(value.type) || !sourceTypes.includes(value.source?.type)) {
       throw Error('Invalid attachment binding')
     }
-    if (value.source.type === 'file') return { name, file: parseMedia(value) }
+    if (['file', 'url', 'fileId'].includes(value.source.type)) return { name, file: parseMedia(value) }
     if (!only(value.source, ['type', 'attachmentId']) || value.fileName !== undefined || value.mimeType !== undefined ||
         typeof value.source.attachmentId !== 'string' || !/^[\w-]{43}$/.test(value.source.attachmentId)) {
       throw Error('Invalid attachment reference')
@@ -120,8 +140,13 @@ function richContent(value, sourceTypes) {
   return { content, bindings }
 }
 
+// A remote source needs no staging: Telegram fetches the URL or resolves the file_id, and retries hash the source.
+function remoteItem(file) {
+  return { input: { ...file.media }, contentHash: createHash('sha256').update(file.kind + ':' + file.remote).digest('hex'), remote: true }
+}
+
 async function removeStagedFiles(staged, directory) {
-  await Promise.all(staged.map(({ input: { file } }) => {
+  await Promise.all(staged.filter(item => !item.remote).map(({ input: { file } }) => {
     const closed = finished(file, { cleanup: true }).catch(() => {})
     file.destroy()
     return closed
@@ -160,16 +185,23 @@ export function createMediaSendMethods(client, {
     }
     const prepared = await prepareSend(data)
     if (!prepared.ok) return prepared
-    if (typeof context?.files?.read !== 'function') return fail('file_read_failed')
+    const reads = files.some(file => file.kind === 'file')
+    if (reads && typeof context?.files?.read !== 'function') return fail('file_read_failed')
     const signal = deadline(context, 120_000)
     let directory
     const staged = []
     try {
       try {
-        await mkdir(stagingRoot, { recursive: true, mode: 0o700 })
-        directory = await mkdtemp(join(stagingRoot, 'send-'))
+        if (reads) {
+          await mkdir(stagingRoot, { recursive: true, mode: 0o700 })
+          directory = await mkdtemp(join(stagingRoot, 'send-'))
+        }
         let remaining = mediaUploadLimit
         for (const file of files) {
+          if (file.kind !== 'file') {
+            staged.push(remoteItem(file))
+            continue
+          }
           const item = await stageFile(file, join(directory, String(staged.length)), context, readDelegated, remaining, signal)
           staged.push(item)
           remaining -= item.input.fileSize
@@ -233,6 +265,7 @@ export function createMediaSendMethods(client, {
         available.set(found, reusableAttachments(found))
       }
       const media = available.get(found).get(binding.attachmentId)
+      // Every type but photo is a Telegram document.
       if (media?._ !== (type === 'photo' ? 'inputPhoto' : 'inputDocument')) return fail('media_unavailable')
       selected.set(name, media)
     }
@@ -242,7 +275,7 @@ export function createMediaSendMethods(client, {
   async function changeRich(data, context, { edit, external }) {
     let content, bindings, replyMarkup, sourceMessage
     try {
-      const sourceTypes = ['file']
+      const sourceTypes = ['file', 'url', 'fileId']
       if (edit || external) sourceTypes.push('message')
       if (edit && external) sourceTypes.push('target')
       const parsed = richContent(data?.rich, sourceTypes)
@@ -262,7 +295,8 @@ export function createMediaSendMethods(client, {
     let prepared = await prepare(data)
     if (!prepared.ok) return prepared
     if (edit && !prepared.found.raw.richMessage) return fail('message_unavailable')
-    const files = bindings.filter(binding => binding.file)
+    const files = bindings.filter(binding => binding.file?.kind === 'file')
+    const remotes = bindings.filter(binding => binding.file && binding.file.kind !== 'file')
     const references = bindings.filter(binding => binding.source)
     if (files.length && (context?.streamMode === 'pipe' ||
         typeof context?.files?.read !== 'function')) return fail('file_read_failed')
@@ -298,7 +332,8 @@ export function createMediaSendMethods(client, {
           const attachmentPayload = Object.fromEntries([
             ...references.map(({ name, type, source }) => [name, { type, source }]),
             ...staged.map(({ name, contentHash, input: { type, fileName, fileMime } }) =>
-              [name, { type, contentHash, fileName, fileMime }])
+              [name, { type, contentHash, fileName, fileMime }]),
+            ...remotes.map(({ name, file }) => [name, { type: file.publicType, [file.kind]: file.remote }])
           ])
           id = randomId(external ? 'sendRichFromMessage' : 'sendRich',
             { ...data, topicId: prepared.topicId }, context, {
@@ -310,11 +345,12 @@ export function createMediaSendMethods(client, {
         }
       }
 
-      const uploaded = new Map()
-      if (staged.length) {
+      const uploaded = new Map(remotes.filter(({ file }) => file.kind === 'fileId').map(({ name, file }) => [name, file.inputId]))
+      const uploads = [...staged, ...remotes.filter(({ file }) => file.kind === 'url').map(({ name, file }) => ({ name, input: file.media }))]
+      if (uploads.length) {
         try {
           const uploadPeer = await client.resolvePeer(prepared.chat)
-          for (const { name, input } of staged) {
+          for (const { name, input } of uploads) {
             signal.throwIfAborted()
             const media = await client._normalizeInputMedia(input, { uploadPeer, abortSignal: signal }, true)
             uploaded.set(name, media.id)

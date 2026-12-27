@@ -8,6 +8,8 @@ import { describeAttachments } from '../src/media-download.mjs'
 import { createMediaSendMethods } from '../src/media-send.mjs'
 import { createMessageMethods, inlineButtons } from '../src/messages.mjs'
 import { createTelegramClient } from '../src/telegram.mjs'
+import { RawDocument } from '@mtcute/node'
+import Long from 'long'
 
 const channelId = 1234567890
 const peerId = { _: 'peerChannel', channelId }
@@ -247,4 +249,74 @@ test('an explicit rich edit can use both the source and its own attachment', asy
   const rich = { format: 'html', body: html, attachments: { old: reused(original, 'target'), new: reused(source) } }
   assert.deepEqual(await methods.editRichFromMessage({ ...destination, rich, sourceMessage }), result)
   assert.deepEqual(await methods.editRich({ ...destination, rich }), fail('invalid_input'))
+})
+
+test('a rich message accepts video, animation, audio and voice attachments from files, URLs and file IDs', async () => {
+  const stagingRoot = await mkdtemp(join(tmpdir(), 'telegram-rich-video-'))
+  const normalized = []
+  const inputDocument = { _: 'inputDocument', id: 100n, accessHash: 456n, fileReference: Uint8Array.of(9) }
+  const videoFileId = new RawDocument({ _: 'document', id: Long.fromInt(33), accessHash: Long.fromInt(44),
+    fileReference: Uint8Array.of(3), date: 1, mimeType: 'audio/ogg', size: Long.fromInt(5), dcId: 2,
+    attributes: [{ _: 'documentAttributeAudio', voice: true, duration: 1 }] }).fileId
+  let sentContent
+  const client = {
+    resolvePeer: async () => ({ _: 'inputPeerChannel', channelId }),
+    async _normalizeInputMedia(input, _, upload) {
+      assert.equal(upload, true)
+      normalized.push({ type: input.type, file: typeof input.file === 'string' ? input.file : 'stream' })
+      return { _: 'inputMediaDocument', id: inputDocument }
+    },
+    async sendRichMessage(_, { content }) { sentContent = content; return {} }
+  }
+  const methods = createMediaSendMethods(client, {
+    ...createMessageMethods(client, undefined, { botId: 'bot' }),
+    prepareSend: async () => ({ ok: true, chat: Number(destination.chatId), topicId: 31 }),
+    completeSend: async () => result,
+    formatButtons: inlineButtons,
+    stagingRoot,
+    readDelegated: () => Readable.from([bytes])
+  })
+  const call = { callId: 'c', appId: 'app', callerId: 'caller', files: { read: () => {} } }
+  try {
+    assert.deepEqual(await methods.sendRich({ chatId: destination.chatId, rich: {
+      format: 'html', body: '<video src="tg://video?id=clip"></video><audio src="tg://audio?id=song"></audio>' +
+        '<video src="tg://video?id=gif"></video><audio src="tg://audio?id=note"></audio>',
+      attachments: {
+        clip: { type: 'video', source: { type: 'file', path: '/tmp/clip.mp4' } },
+        song: { type: 'audio', source: { type: 'url', url: 'https://example.com/song.mp3' } },
+        gif: { type: 'animation', source: { type: 'url', url: 'https://example.com/a.gif' } },
+        note: { type: 'voice', source: { type: 'fileId', fileId: videoFileId } }
+      } } }, call), result)
+    assert.deepEqual(normalized, [
+      { type: 'video', file: 'stream' },
+      { type: 'audio', file: 'https://example.com/song.mp3' },
+      { type: 'video', file: 'https://example.com/a.gif' }
+    ])
+    assert.deepEqual(Object.keys(sentContent.attachments).sort(), ['clip', 'gif', 'note', 'song'])
+    assert.equal(sentContent.attachments.note._, 'inputDocument')
+    assert.deepEqual(await readdir(stagingRoot), [])
+  } finally {
+    await rm(stagingRoot, { recursive: true, force: true })
+  }
+})
+
+test('a rich attachment reused from a message accepts an audio document and still requires a photo for photo', async () => {
+  const doc = { _: 'document', id: 77n, accessHash: 5n, fileReference: Uint8Array.of(1), date: 1760000000, dcId: 2,
+    mimeType: 'audio/mpeg', size: 10, attributes: [{ _: 'documentAttributeAudio', duration: 3 }] }
+  const existing = { ...rawMessage(sourceMessage, []), richMessage: { _: 'richMessage', blocks: [], photos: [], documents: [doc] } }
+  let content
+  const client = { getMessages: async () => [{ raw: existing }], sendRichMessage: async (_, params) => { content = params.content; return {} } }
+  const methods = createMediaSendMethods(client, {
+    ...createMessageMethods(client),
+    prepareSend: async () => ({ ok: true, chat: Number(destination.chatId) }),
+    completeSend: async () => result,
+    formatButtons: inlineButtons,
+    randomId: () => 'stable'
+  })
+  const id = describeAttachments({ raw: existing })[0].attachmentId
+  const data = type => ({ chatId: destination.chatId, sourceMessage, rich: { format: 'html', body: '<audio src="tg://audio?id=a"></audio>',
+    attachments: { a: { type, source: { type: 'message', attachmentId: id } } } } })
+  assert.deepEqual(await methods.sendRichFromMessage(data('audio')), result)
+  assert.equal(content.attachments.a._, 'inputDocument')
+  assert.deepEqual(await methods.sendRichFromMessage(data('photo')), fail('media_unavailable'))
 })
