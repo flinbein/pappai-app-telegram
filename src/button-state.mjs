@@ -34,8 +34,7 @@ function nativeSurfaces(raw) {
 export function hasButtons(raw) {
   let found = false
   rewrite(nativeSurfaces(raw), node => {
-    if (node._ === 'keyboardButtonRow' ? node.buttons?.length : ['pageBlockButtonRow', 'textButton'].includes(node._) ||
-        node._ === 'keyboardButtonCallback') found = true
+    if (['keyboardInlineButton', 'pageButton', 'textButton'].includes(node._) || node._ === 'pageBlockButtonRow') found = true
     return node
   })
   return found

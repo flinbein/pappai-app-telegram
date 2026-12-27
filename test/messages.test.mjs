@@ -234,8 +234,9 @@ test('a summary flags buttons, forwards, bot commands and mentions', () => {
   assert.equal(summary({ message: 'say /start', entities: [{ _: 'messageEntityBotCommand', offset: 4, length: 6 }] }).command, undefined)
   assert.equal(summary({ message: 'hi', mentioned: true }).mentionsBot, true)
   assert.equal(summary({ message: 'hi', fwdFrom: { _: 'messageFwdHeader', date: 1 } }).forwarded, true)
-  assert.equal(summary({ message: 'hi', replyMarkup: { _: 'replyInlineMarkup', rows: [{ _: 'keyboardButtonRow', buttons: [
-    { _: 'keyboardButtonCallback', text: 'a', data: Uint8Array.of(1) }] }] } }).hasButtons, true)
+  assert.equal(summary({ message: 'hi', replyMarkup: { _: 'replyInlineMarkup', rows: [{ _: 'keyboardInlineButtonRow', buttons: [
+    { _: 'keyboardInlineButton', text: 'a', type: { _: 'inlineButtonTypeCopy', copyText: 'x' } }] }] } }).hasButtons, true)
+  assert.equal(summary({ message: 'hi', replyMarkup: { _: 'replyInlineMarkup', rows: [] } }).hasButtons, undefined)
   assert.equal(summary({ message: '', richMessage: { _: 'richMessage', blocks: [{ _: 'pageBlockButtonRow', buttons: [] }], photos: [], documents: [] } }).hasButtons, true)
   const plain = summary({ message: 'hi' })
   for (const key of ['command', 'mentionsBot', 'forwarded', 'hasButtons']) assert.ok(!(key in plain), key)
