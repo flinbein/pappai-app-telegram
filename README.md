@@ -127,6 +127,14 @@ A button click on a message with an owner is published only to that owner. Other
 {"node": "BOT_ID", "events": {"telegram.message.reactionChanged": {"properties": {"owner": {"const": "YOUR_NODE_ID"}}, "required": ["owner"]}}}
 ```
 
+Several agents that work through one lease are one owner to the bot: their sessions share the lease's identity. To tell their messages apart, set `tag` on a send to a label of your own, up to 64 letters, digits, `_`, `.`, `:` or `-`. Events about the message carry it as `tag`, and a reply carries `replyToTag`. Subscribe once, before the first send:
+
+```json
+{"events": {"telegram.callback.received": {"properties": {"tag": {"const": "agent-7f3a"}}, "required": ["tag"]}}}
+```
+
+A tag filters events; it does not hide them. Any session of the same lease can subscribe without the filter. Use separate leases to keep agents apart.
+
 ## Polls
 
 Use `telegram.poll.send` with a question and 2–12 distinct options. It sends a single-choice poll, anonymous by default. Use `topicId` and, for private bot topics, `replyToMessageId`. The result includes the message address and an ID for each option. For uncertain sends, use the same retry key as for ordinary messages.

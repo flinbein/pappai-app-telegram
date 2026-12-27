@@ -330,7 +330,7 @@
       "description": "Send an ordinary single-choice poll.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Supply a chatId, a question and 2–12 distinct options. Polls are anonymous by default. Set anonymous to false for an ordinary non-anonymous poll where Telegram permits it. Use replyToMessageId to reply in a thread, especially in private bot topics, and topicId when required by the permit. Keep the returned messageId for closing and the option IDs for reading aggregate updates. Use the same idempotencyKey or retryOfCallId for an uncertain retry. Example input: {\"chatId\":\"-1001234567890\",\"topicId\":42,\"replyToMessageId\":81,\"question\":\"Which time?\",\"options\":[\"09:00\",\"10:00\"],\"idempotencyKey\":\"poll-meeting-81\" }.",
+      "doc": "Supply a chatId, a question and 2–12 distinct options. Polls are anonymous by default. Set anonymous to false for an ordinary non-anonymous poll where Telegram permits it. Use replyToMessageId to reply in a thread, especially in private bot topics, and topicId when required by the permit. Keep the returned messageId for closing and the option IDs for reading aggregate updates. Use the same idempotencyKey or retryOfCallId for an uncertain retry. Example input: {\"chatId\":\"-1001234567890\",\"topicId\":42,\"replyToMessageId\":81,\"question\":\"Which time?\",\"options\":[\"09:00\",\"10:00\"],\"idempotencyKey\":\"poll-meeting-81\" }.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -377,6 +377,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -1086,6 +1092,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "required": [
@@ -1376,6 +1387,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "required": [
@@ -1489,6 +1505,11 @@
               "minimum": 1
             },
             "owner": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "tag": {
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -1797,7 +1818,7 @@
       "description": "Send text to a Telegram chat or reply within a verified topic.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Send ordinary text with optional entities and inline buttons. See telegram.message.retries and telegram.message.sendStream.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.send\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"text\": \"Update received.\",\n    \"idempotencyKey\": \"update-78-v1\"\n  }\n}\n```",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Send ordinary text with optional entities and inline buttons. See telegram.message.retries and telegram.message.sendStream.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.send\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"text\": \"Update received.\",\n    \"idempotencyKey\": \"update-78-v1\"\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -1926,6 +1947,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -2315,6 +2342,11 @@
               "additionalProperties": false
             },
             "replyToOwner": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "replyToTag": {
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -3086,6 +3118,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "required": [
@@ -3132,6 +3169,11 @@
               ]
             },
             "owner": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "tag": {
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -3226,6 +3268,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "required": [
@@ -3243,7 +3290,7 @@
       "description": "Roll Telegram dice with a retryable send ID.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Omit emoji for 🎲. Give each deliberate new roll a new operation identity. See telegram.message.retries after an uncertain send.",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Omit emoji for 🎲. Give each deliberate new roll a new operation identity. See telegram.message.retries after an uncertain send.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -3282,6 +3329,12 @@
                 "🎳",
                 "🎰"
               ]
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -3678,7 +3731,7 @@
       "description": "Send media from a caller file. Lend its path for the call (read in pappai_call, --read in pappai call).",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Set media.source to {type:\"file\",path:\"/absolute/path\"} and choose the Telegram media type in media.type. Up to 256 MiB may be staged per call. When sending to a topic in a private bot chat, specify both topicId and replyToMessageId from an existing message in the topic, as in the example. For a chat without topics, omit both fields. See telegram.message.retries.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendMedia\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"media\": {\n      \"type\": \"photo\",\n      \"source\": {\n        \"type\": \"file\",\n        \"path\": \"/tmp/lighthouse.png\"\n      }\n    }\n  },\n  \"read\": [\n    \"/tmp/lighthouse.png\"\n  ]\n}\n```",
+      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Set media.source to {type:\"file\",path:\"/absolute/path\"} and choose the Telegram media type in media.type. Up to 256 MiB may be staged per call. When sending to a topic in a private bot chat, specify both topicId and replyToMessageId from an existing message in the topic, as in the example. For a chat without topics, omit both fields. See telegram.message.retries.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendMedia\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"media\": {\n      \"type\": \"photo\",\n      \"source\": {\n        \"type\": \"file\",\n        \"path\": \"/tmp/lighthouse.png\"\n      }\n    }\n  },\n  \"read\": [\n    \"/tmp/lighthouse.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -4062,6 +4115,12 @@
                   ]
                 }
               }
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -4421,7 +4480,7 @@
       "description": "Send 2 to 10 compatible attachments read from delegated caller files.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Lend every source file the same way. Supply 2 to 10 items in display order. Photos and videos can be mixed; use only audio items or only document items for those album types. The combined upload limit is 256 MiB. Keep item order, content and files identical across retries. See telegram.message.retries.",
+      "doc": "Use an absolute path visible and readable to the caller. Lend that same path for the call: list it in read (pappai_call) or pass --read PATH (pappai call). The path in data selects the file. The caller’s own access to the file does not lend it. Lend every source file the same way. Supply 2 to 10 items in display order. Photos and videos can be mixed; use only audio items or only document items for those album types. The combined upload limit is 256 MiB. Keep item order, content and files identical across retries. See telegram.message.retries.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -4598,6 +4657,12 @@
                   }
                 ]
               }
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -4962,7 +5027,7 @@
       "description": "Send a Telegram rich message from Markdown or HTML.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set rich to {format,body} with markdown or html as the format. Supply inline buttons separately. See telegram.message.retries and telegram.message.sendRichStream. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. Use telegram.message.sendRichFromMessage to use an attachment already present on a different message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"file\",\n            \"path\": \"/workspace/photo.png\"\n          }\n        }\n      }\n    }\n  },\n  \"read\": [\n    \"/workspace/photo.png\"\n  ]\n}\n```",
+      "doc": "Use a decimal string for chatId and use the exact topicId when a topic is known or required by permissions. In a forum, topicId 1 is General. To reply, set replyToMessageId to the existing message ID. The APP verifies its chat and supplied topic, and can infer its topic when omitted. Set rich to {format,body} with markdown or html as the format. Supply inline buttons separately. See telegram.message.retries and telegram.message.sendRichStream. For files, reference an attachment key from the body using tg://photo?id=hero or tg://document?id=report and declare the key in rich.attachments. Lend every local source path for the call (read in pappai_call, --read in pappai call). Use type photo for images and document for other files. Use telegram.message.sendRichFromMessage to use an attachment already present on a different message.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRich\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"file\",\n            \"path\": \"/workspace/photo.png\"\n          }\n        }\n      }\n    }\n  },\n  \"read\": [\n    \"/workspace/photo.png\"\n  ]\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -5117,6 +5182,12 @@
                   ]
                 }
               }
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -5824,7 +5895,7 @@
       "description": "Send ordinary text with a UTF-8 JSON body on stdin; the call returns the result.",
       "handler": "stream",
       "version": "0.2.0",
-      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"text\":\"Update received.\"} with optional entities or buttons. See telegram.message.streams for the stream sequence.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendStream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"idempotencyKey\": \"update-78-v1\"\n  }\n}\n```",
+      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"text\":\"Update received.\"} with optional entities or buttons. See telegram.message.streams for the stream sequence.\n\nExample pappai_stream_open arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendStream\",\n  \"input\": {\n    \"chatId\": \"123456789\",\n    \"idempotencyKey\": \"update-78-v1\"\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -5853,6 +5924,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -6415,7 +6492,7 @@
       "description": "Send rich content using an attachment from a permitted source message.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call).\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```",
+      "doc": "Use the regular destination fields plus sourceMessage with the source chatId, messageId and its topicId when present. The permit for this method should constrain the destination and sourceMessage together. Inside rich.attachments, a source {type:\"message\",attachmentId} always refers to sourceMessage. Pass at least one such source. Use the same key in the body and in rich.attachments. To add a local file, declare a source of type file and lend its path for the call (read in pappai_call, --read in pappai call).\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.sendRichFromMessage\",\n  \"input\": {\n    \"chatId\": \"-1001234567890\",\n    \"topicId\": 42,\n    \"replyToMessageId\": 78,\n    \"sourceMessage\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9,\n      \"messageId\": 89\n    },\n    \"rich\": {\n      \"format\": \"html\",\n      \"body\": \"<img src=\\\"tg://photo?id=hero\\\"/>\",\n      \"attachments\": {\n        \"hero\": {\n          \"type\": \"photo\",\n          \"source\": {\n            \"type\": \"message\",\n            \"attachmentId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n          }\n        }\n      }\n    }\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -6617,6 +6694,12 @@
                 "messageId"
               ],
               "additionalProperties": false
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -6989,7 +7072,7 @@
       "description": "Forward messages to another chat or topic.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Telegram applies its native forwarding rules, including attribution. Supply 1 to 100 unique source message IDs. The permit for this method should constrain both source and destination. Use the same operation identity for retries. A partial_transfer result returns only confirmed destination message addresses in source order.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.forward\",\n  \"input\": {\n    \"source\": {\n      \"chatId\": \"-1001234567890\",\n      \"topicId\": 42,\n      \"messageIds\": [\n        78\n      ]\n    },\n    \"destination\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9\n    }\n  }\n}\n```",
+      "doc": "Telegram applies its native forwarding rules, including attribution. Supply 1 to 100 unique source message IDs. The permit for this method should constrain both source and destination. Use the same operation identity for retries. A partial_transfer result returns only confirmed destination message addresses in source order.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.forward\",\n  \"input\": {\n    \"source\": {\n      \"chatId\": \"-1001234567890\",\n      \"topicId\": 42,\n      \"messageIds\": [\n        78\n      ]\n    },\n    \"destination\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9\n    }\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -7051,6 +7134,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -7168,7 +7257,7 @@
       "description": "Copy messages to another chat or topic without forwarding attribution.",
       "handler": "bot",
       "version": "0.2.0",
-      "doc": "Copies ordinary text, link previews, photos and documents, including their captions. Supply 1 to 100 unique source message IDs. The permit for this method should constrain both source and destination. Use the same operation identity for retries. A partial_transfer result returns only confirmed destination message addresses in source order.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.copy\",\n  \"input\": {\n    \"source\": {\n      \"chatId\": \"-1001234567890\",\n      \"topicId\": 42,\n      \"messageIds\": [\n        78\n      ]\n    },\n    \"destination\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9\n    }\n  }\n}\n```",
+      "doc": "Copies ordinary text, link previews, photos and documents, including their captions. Supply 1 to 100 unique source message IDs. The permit for this method should constrain both source and destination. Use the same operation identity for retries. A partial_transfer result returns only confirmed destination message addresses in source order.\n\nExample pappai_call arguments:\n\n```json\n{\n  \"node\": \"TELEGRAM_BOT_APP_ID\",\n  \"method\": \"telegram.message.copy\",\n  \"input\": {\n    \"source\": {\n      \"chatId\": \"-1001234567890\",\n      \"topicId\": 42,\n      \"messageIds\": [\n        78\n      ]\n    },\n    \"destination\": {\n      \"chatId\": \"-1009876543210\",\n      \"topicId\": 9\n    }\n  }\n}\n```\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -7230,6 +7319,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [
@@ -7347,7 +7442,7 @@
       "description": "Send a rich message with a UTF-8 JSON body on stdin; the call returns the result.",
       "handler": "stream",
       "version": "0.2.0",
-      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"rich\":{\"format\":\"markdown\",\"body\":\"**Update received.**\"}} with optional buttons. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call.",
+      "doc": "Put chatId and optional topicId, replyToMessageId and either retry field in input. Send a body such as {\"rich\":{\"format\":\"markdown\",\"body\":\"**Update received.**\"}} with optional buttons. See telegram.message.streams for the stream sequence. For a local file or a separate source message, use the JSON rich methods and files lent for the call.\n\nSet tag to a label of your own (up to 64 letters, digits, `_`, `.`, `:` or `-`). Events about the sent messages return it, so agents that share a lease can filter their subscriptions by tag. It filters, it does not hide events from other sessions of the lease.",
       "schema": {
         "input": {
           "type": "object",
@@ -7376,6 +7471,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
           "required": [

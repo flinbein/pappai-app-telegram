@@ -56,7 +56,7 @@ export async function startBotStreamServer({ socketPath, getMessages, getAppId, 
         method, data, callId, callerId, signal, input,
         files: leaseFiles(lent), getAppId
       }, messages)
-      if (method === 'telegram.message.sendStream' || method === 'telegram.message.sendRichStream') owners?.recordResult(result, callerId, lease)
+      if (method === 'telegram.message.sendStream' || method === 'telegram.message.sendRichStream') owners?.recordResult(result, callerId, lease, data?.tag)
       if (!signal.aborted) output.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result) + '\n')
     } catch {
       if (!output.headersSent && !output.destroyed) output.writeHead(500).end()

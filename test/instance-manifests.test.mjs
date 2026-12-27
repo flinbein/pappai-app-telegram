@@ -88,3 +88,23 @@ test('topic edit and invite schemas reject empty edits and limited join-request 
   assert.equal(invite({ chatId, usageLimit: 5, requestNeeded: false }), true)
   assert.equal(invite({ chatId, requestNeeded: true }), true)
 })
+
+// Methods that send messages accept a tag, and events about owned messages return it.
+const taggedSends = ['message.send', 'message.sendDice', 'poll.send', 'message.sendMedia', 'message.sendAlbum',
+  'message.sendRich', 'message.sendRichFromMessage', 'message.copy', 'message.forward', 'message.sendStream',
+  'message.sendRichStream', 'message.sendLocation', 'message.sendVenue', 'message.sendContact']
+test('sends accept a tag and events about owned messages carry it', () => {
+  const { features } = read('bot')
+  for (const name of taggedSends) {
+    const feature = features['telegram.' + name]
+    if (!feature && ['message.sendLocation', 'message.sendVenue', 'message.sendContact'].includes(name)) continue
+    const tag = feature.schema.input.properties.tag
+    assert.equal(tag?.maxLength, 64, name)
+    assert.equal(tag.pattern, '^[A-Za-z0-9_.:-]+$', name)
+  }
+  for (const name of ['callback.received', 'message.reactionChanged', 'message.reactionCountsChanged',
+    'message.deleted', 'message.edited', 'message.pinChanged']) {
+    assert.ok(features['telegram.' + name].schema.data.properties.tag, name)
+  }
+  assert.ok(features['telegram.message.created'].schema.data.properties.replyToTag)
+})

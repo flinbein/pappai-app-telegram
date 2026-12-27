@@ -131,7 +131,7 @@ export async function runBotProcess({ input, output, createConnection, streamSoc
         if (active && sends.has(action)) context.appId = await ownId()
         result = active ? await active[action](data, context) : notReady
         // Events about these messages go to the node that sent them.
-        if (sends.has(action)) owners?.recordResult(result, call.from, call.lease)
+        if (sends.has(action)) owners?.recordResult(result, call.from, call.lease, data?.tag)
       } else {
         send(errorRecord(id, 'unknown_method', 'Unknown method ' + method))
         return

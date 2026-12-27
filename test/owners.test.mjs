@@ -80,3 +80,42 @@ test('a registry from before leases were recorded gains the lease column', t => 
     owners.close()
   }
 })
+
+test('the tag of a sent message is kept and reaches events about it', t => {
+  const owners = store(t)
+  owners.recordResult({ ok: true, message: { chatId: '-1', messageId: 5 } }, 'node-a', 'lease-1', 'agent-7')
+  assert.deepEqual(owners.lookup('-1', 5), { owner: 'node-a', lease: 'lease-1', tag: 'agent-7' })
+  const published = []
+  const publish = createOwnerPublisher((...args) => published.push(args), owners)
+  publish('telegram.message.reactionChanged', { chatId: '-1', messageId: 5 }, true)
+  publish('telegram.message.created', { chatId: '-1', message: { messageId: 6, replyToMessageId: 5 } }, true)
+  assert.equal(published[0][1].tag, 'agent-7')
+  assert.equal(published[1][1].replyToOwner, 'node-a')
+  assert.equal(published[1][1].replyToTag, 'agent-7')
+})
+
+test('an invalid tag is not stored', t => {
+  const owners = store(t)
+  for (const [index, tag] of ['', 'a b', 'x'.repeat(65), 42].entries()) {
+    owners.record('-1', index + 1, 'node-a', undefined, tag)
+    assert.deepEqual(owners.lookup('-1', index + 1), { owner: 'node-a' })
+  }
+})
+
+test('a registry from before tags were recorded gains the tag column', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'pappai-telegram-owners-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const path = join(directory, 'owners.sqlite')
+  const old = new DatabaseSync(path)
+  old.exec('CREATE TABLE owners (chat TEXT NOT NULL, message INTEGER NOT NULL, owner TEXT NOT NULL, lease TEXT, sent INTEGER NOT NULL, PRIMARY KEY (chat, message))')
+  old.prepare('INSERT INTO owners VALUES (?, ?, ?, ?, ?)').run('-100', 1, 'before', null, 1_000_000)
+  old.close()
+  const owners = openOwnerStore(path, { now: () => 1_000_001 })
+  try {
+    owners.record('-100', 2, 'user', null, 'agent:1')
+    assert.deepEqual(owners.lookup('-100', 1), { owner: 'before' })
+    assert.deepEqual(owners.lookup('-100', 2), { owner: 'user', tag: 'agent:1' })
+  } finally {
+    owners.close()
+  }
+})
