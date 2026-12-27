@@ -107,6 +107,19 @@ Use `approve` or `decline`. The ID is valid for one answer attempt, and a newer 
 - `telegram.message.pin` and `telegram.message.unpin` use the message address. Pins default to silent. Grant `telegram.message.unpinAll` separately. For a topic-only grant, require `topicId` and constrain it to that topic. Subscribe to `telegram.message.pinChanged` to receive native pin changes.
 - `telegram.message.setReaction` replaces the bot's reaction on a message. Pass `reaction: {type:"emoji",emoji:"👍"}`, a supported custom emoji, or `reaction: null` to clear it. A successful response means Telegram accepted the request. Subscribe to `telegram.message.reactionChanged` for updates with an actor or `telegram.message.reactionCountsChanged` for counts. Telegram controls which updates the bot receives and can require administrator rights.
 - `telegram.message.delete` attempts to delete any message in the verified chat and optional topic, including incoming messages. Telegram decides whether the bot can delete it. The APP confirms the message is gone before reporting success and returns `outcome_unknown` if confirmation is unavailable. Subscribe to `telegram.message.created`, `telegram.message.edited` or `telegram.message.deleted` for chat-scoped updates. When Telegram supplies only a deleted ID, `telegram.message.deletedUnresolved` publishes only `messageId` under a separate event permission.
+- Message events carry a short summary. Besides the address, time, sender and a text preview, it can contain, when they apply:
+
+  | Field | Meaning |
+  | --- | --- |
+  | `media` | `{type, fileName?, emoji?, title?}`; `type` is `photo`, `video`, `animation`, `audio`, `voice`, `videoNote`, `sticker`, `document`, `location`, `liveLocation`, `venue`, `contact`, `poll`, `todo` or `other`. `title` is a venue name or a poll question, cut to 128 characters. |
+  | `location` | `{latitude, longitude}` of a location, live location or venue. |
+  | `contact` | `{name, userId?}`; the phone number is only in the full message. |
+  | `hasButtons` | The message has inline buttons, in its keyboard or in its rich body. |
+  | `forwarded` | The message was forwarded. |
+  | `command` | A bot command at the start of the text, such as `/start`, without `@bot` and arguments. |
+  | `mentionsBot` | The message mentions the bot or replies to it. |
+
+  Read the full message with `telegram.message.get` when the summary is not enough.
 - Subscribe to `telegram.callback.received` to handle button clicks. A click reaches only the node that sent the message, see [Events about your own messages](#events-about-your-own-messages). Use `telegram.callback.answer` with the event's `chatId`, `messageId`, `callbackId` and optional `topicId`. Callback IDs expire after 60 seconds or after the APP restarts. The event provides `dataBase64` for binary data and `data` for valid UTF-8.
 - `telegram.message.sendDice` sends a Telegram dice roll. The default emoji is 🎲.
 - `telegram.message.sendLocation` sends a point (`latitude`, `longitude`, optional `horizontalAccuracy`) or, with `livePeriod`, a live location with optional `heading` and `proximityAlertRadius`. `telegram.message.sendVenue` adds a `title` and an `address`. `telegram.message.sendContact` sends `phoneNumber`, `firstName` and optional `lastName` and `vcard`. All three take optional `buttons` and the usual retry keys.

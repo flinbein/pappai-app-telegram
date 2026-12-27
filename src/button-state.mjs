@@ -30,6 +30,17 @@ function nativeSurfaces(raw) {
     raw.richMessage?._ === 'richMessage' ? raw.richMessage.blocks : undefined]
 }
 
+// Whether a message shows any inline button, in its keyboard or inside its rich body.
+export function hasButtons(raw) {
+  let found = false
+  rewrite(nativeSurfaces(raw), node => {
+    if (node._ === 'keyboardButtonRow' ? node.buttons?.length : ['pageBlockButtonRow', 'textButton'].includes(node._) ||
+        node._ === 'keyboardButtonCallback') found = true
+    return node
+  })
+  return found
+}
+
 export function hasMessageCallback(raw, data) {
   if (raw?._ !== 'message' || !raw.out || !(data instanceof Uint8Array) || data.byteLength > 64) return false
   const wanted = Buffer.from(data)

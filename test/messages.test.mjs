@@ -192,3 +192,66 @@ test('a keyboard button with a link style, an unknown type or a foreign field is
     { type: 'web_app', text: 'a', url: 'http://example.com' }
   ]) assert.throws(() => inlineButtons([[button]]), undefined, JSON.stringify(button))
 })
+
+const summary = raw => {
+  const { publish, events } = fixture()
+  publish(make({ message: '', ...raw }), 'telegram')
+  return events[0].data.message
+}
+const doc = (attributes, mimeType = 'application/octet-stream') => ({ _: 'messageMediaDocument',
+  document: { _: 'document', id: 1n, accessHash: 2n, fileReference: Uint8Array.of(1), date: 1, mimeType, size: 10, dcId: 2, attributes } })
+
+test('a summary names the media type and the place without the full payload', () => {
+  assert.deepEqual(summary({ media: { _: 'messageMediaPhoto', photo: { _: 'photo' } } }).media, { type: 'photo' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeFilename', fileName: 'report.pdf' }]) }).media,
+    { type: 'document', fileName: 'report.pdf' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeVideo', roundMessage: true, duration: 3, w: 1, h: 1 }]) }).media, { type: 'videoNote' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeVideo', duration: 3, w: 1, h: 1 }]) }).media, { type: 'video' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeAnimated' }, { _: 'documentAttributeVideo', duration: 3, w: 1, h: 1 }]) }).media, { type: 'animation' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeAudio', voice: true, duration: 2 }]) }).media, { type: 'voice' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeAudio', duration: 2, title: 'Song' }, { _: 'documentAttributeFilename', fileName: 'song.mp3' }]) }).media,
+    { type: 'audio', fileName: 'song.mp3' })
+  assert.deepEqual(summary({ media: doc([{ _: 'documentAttributeSticker', alt: '😀', stickerset: { _: 'inputStickerSetEmpty' } }]) }).media,
+    { type: 'sticker', emoji: '😀' })
+  const geo = summary({ media: { _: 'messageMediaGeo', geo: { _: 'geoPoint', lat: 41.9, long: 12.5, accessHash: 0n } } })
+  assert.deepEqual([geo.media, geo.location], [{ type: 'location' }, { latitude: 41.9, longitude: 12.5 }])
+  assert.equal(summary({ media: { _: 'messageMediaGeoLive', geo: { _: 'geoPoint', lat: 1, long: 2, accessHash: 0n }, period: 60 } }).media.type, 'liveLocation')
+  const venue = summary({ media: { _: 'messageMediaVenue', geo: { _: 'geoPoint', lat: 3, long: 4, accessHash: 0n }, title: 'Cafe', address: 'Main St', provider: '', venueId: '', venueType: '' } })
+  assert.deepEqual([venue.media, venue.location], [{ type: 'venue', title: 'Cafe' }, { latitude: 3, longitude: 4 }])
+  const contact = summary({ media: { _: 'messageMediaContact', phoneNumber: '+15550100', firstName: 'Ann', lastName: 'Lee', vcard: '', userId: 77 } })
+  assert.deepEqual([contact.media, contact.contact], [{ type: 'contact' }, { name: 'Ann Lee', userId: '77' }])
+  assert.ok(!JSON.stringify(contact).includes('5550100'))
+  const question = 'Q'.repeat(200)
+  assert.deepEqual(summary({ media: { _: 'messageMediaPoll', poll: { _: 'poll', question: { _: 'textWithEntities', text: question, entities: [] }, answers: [] }, results: { _: 'pollResults' } } }).media,
+    { type: 'poll', title: 'Q'.repeat(128) })
+  assert.equal(summary({ media: { _: 'messageMediaDice', emoticon: '🎲', value: 3 } }).media, undefined)
+  assert.equal(summary({}).media, undefined)
+})
+
+test('a summary flags buttons, forwards, bot commands and mentions', () => {
+  const command = summary({ message: '/start@test_bot hello', entities: [{ _: 'messageEntityBotCommand', offset: 0, length: 15 }] })
+  assert.equal(command.command, '/start')
+  assert.equal(summary({ message: 'say /start', entities: [{ _: 'messageEntityBotCommand', offset: 4, length: 6 }] }).command, undefined)
+  assert.equal(summary({ message: 'hi', mentioned: true }).mentionsBot, true)
+  assert.equal(summary({ message: 'hi', fwdFrom: { _: 'messageFwdHeader', date: 1 } }).forwarded, true)
+  assert.equal(summary({ message: 'hi', replyMarkup: { _: 'replyInlineMarkup', rows: [{ _: 'keyboardButtonRow', buttons: [
+    { _: 'keyboardButtonCallback', text: 'a', data: Uint8Array.of(1) }] }] } }).hasButtons, true)
+  assert.equal(summary({ message: '', richMessage: { _: 'richMessage', blocks: [{ _: 'pageBlockButtonRow', buttons: [] }], photos: [], documents: [] } }).hasButtons, true)
+  const plain = summary({ message: 'hi' })
+  for (const key of ['command', 'mentionsBot', 'forwarded', 'hasButtons']) assert.ok(!(key in plain), key)
+})
+
+test('an enriched summary still fits the event size and the message.created schema', async () => {
+  const { default: Ajv } = await import('ajv')
+  const { readFileSync } = await import('node:fs')
+  const { features } = JSON.parse(readFileSync(new URL('../bot.json', import.meta.url)))
+  const validate = new Ajv({ strict: true, allErrors: true }).compile(features['telegram.message.created'].schema.data)
+  const { publish, events } = fixture()
+  publish(make({ message: '/report ' + '📎'.repeat(4000), mentioned: true, fwdFrom: { _: 'messageFwdHeader', date: 1 },
+    entities: [{ _: 'messageEntityBotCommand', offset: 0, length: 7 }],
+    media: { _: 'messageMediaVenue', geo: { _: 'geoPoint', lat: 3, long: 4, accessHash: 0n }, title: 'T'.repeat(300), address: 'A', provider: '', venueId: '', venueType: '' } }), 'telegram')
+  const { event, data } = events[0]
+  assert.ok(validate(data), JSON.stringify(validate.errors))
+  assert.equal(data.message.media.title.length, 128)
+  assert.ok(Buffer.byteLength(JSON.stringify({ event, data })) <= 10240)
+})

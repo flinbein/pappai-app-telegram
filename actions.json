@@ -734,6 +734,99 @@
                           }
                         }
                       }
+                    },
+                    "media": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "photo",
+                            "video",
+                            "animation",
+                            "audio",
+                            "voice",
+                            "videoNote",
+                            "sticker",
+                            "document",
+                            "location",
+                            "liveLocation",
+                            "venue",
+                            "contact",
+                            "poll",
+                            "todo",
+                            "other"
+                          ]
+                        },
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 16
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "location": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ],
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      }
+                    },
+                    "contact": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        "userId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,15}$"
+                        }
+                      }
+                    },
+                    "hasButtons": {
+                      "const": true
+                    },
+                    "forwarded": {
+                      "const": true
+                    },
+                    "command": {
+                      "type": "string",
+                      "pattern": "^/[A-Za-z0-9_]{1,63}$"
+                    },
+                    "mentionsBot": {
+                      "const": true
                     }
                   },
                   "required": [
@@ -1459,6 +1552,99 @@
                           }
                         }
                       }
+                    },
+                    "media": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "photo",
+                            "video",
+                            "animation",
+                            "audio",
+                            "voice",
+                            "videoNote",
+                            "sticker",
+                            "document",
+                            "location",
+                            "liveLocation",
+                            "venue",
+                            "contact",
+                            "poll",
+                            "todo",
+                            "other"
+                          ]
+                        },
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 16
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "location": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ],
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      }
+                    },
+                    "contact": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        "userId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,15}$"
+                        }
+                      }
+                    },
+                    "hasButtons": {
+                      "const": true
+                    },
+                    "forwarded": {
+                      "const": true
+                    },
+                    "command": {
+                      "type": "string",
+                      "pattern": "^/[A-Za-z0-9_]{1,63}$"
+                    },
+                    "mentionsBot": {
+                      "const": true
                     }
                   },
                   "required": [
@@ -2167,6 +2353,99 @@
                           }
                         }
                       }
+                    },
+                    "media": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "photo",
+                            "video",
+                            "animation",
+                            "audio",
+                            "voice",
+                            "videoNote",
+                            "sticker",
+                            "document",
+                            "location",
+                            "liveLocation",
+                            "venue",
+                            "contact",
+                            "poll",
+                            "todo",
+                            "other"
+                          ]
+                        },
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 16
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "location": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ],
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      }
+                    },
+                    "contact": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        "userId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,15}$"
+                        }
+                      }
+                    },
+                    "hasButtons": {
+                      "const": true
+                    },
+                    "forwarded": {
+                      "const": true
+                    },
+                    "command": {
+                      "type": "string",
+                      "pattern": "^/[A-Za-z0-9_]{1,63}$"
+                    },
+                    "mentionsBot": {
+                      "const": true
                     }
                   },
                   "required": [
@@ -2905,6 +3184,99 @@
                           }
                         }
                       }
+                    },
+                    "media": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "photo",
+                            "video",
+                            "animation",
+                            "audio",
+                            "voice",
+                            "videoNote",
+                            "sticker",
+                            "document",
+                            "location",
+                            "liveLocation",
+                            "venue",
+                            "contact",
+                            "poll",
+                            "todo",
+                            "other"
+                          ]
+                        },
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "emoji": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 16
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "location": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ],
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        }
+                      }
+                    },
+                    "contact": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 128
+                        },
+                        "userId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,15}$"
+                        }
+                      }
+                    },
+                    "hasButtons": {
+                      "const": true
+                    },
+                    "forwarded": {
+                      "const": true
+                    },
+                    "command": {
+                      "type": "string",
+                      "pattern": "^/[A-Za-z0-9_]{1,63}$"
+                    },
+                    "mentionsBot": {
+                      "const": true
                     }
                   },
                   "required": [

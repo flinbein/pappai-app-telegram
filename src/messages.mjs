@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { randomId as deriveRandomId } from './retry.mjs'
 import { BotKeyboard, getMarkedPeerId } from '@mtcute/node'
 import Long from 'long'
-import { disableMessageCallbacks, hasMessageCallback, validCallbacks } from './button-state.mjs'
+import { disableMessageCallbacks, hasButtons, hasMessageCallback, validCallbacks } from './button-state.mjs'
 
 const created = 'telegram.message.created'
 const edited = 'telegram.message.edited'
@@ -77,6 +77,56 @@ function richSummary(rich) {
   return { text: blocks.map(block => block.text).filter(Boolean).join('\n'), blocks }
 }
 
+const clip = (value, max) => [...value].slice(0, max).join('')
+
+// What kind of media a message carries, in a few short fields; telegram.message.get returns the rest.
+function mediaSummary(media) {
+  switch (media?._) {
+    case 'messageMediaPhoto': return { media: { type: 'photo' } }
+    case 'messageMediaDocument': {
+      const attributes = media.document?.attributes ?? []
+      const find = name => attributes.find(attribute => attribute._ === name)
+      const fileName = find('documentAttributeFilename')?.fileName
+      const video = find('documentAttributeVideo')
+      const audio = find('documentAttributeAudio')
+      const sticker = find('documentAttributeSticker')
+      if (sticker) return { media: { type: 'sticker', ...(typeof sticker.alt === 'string' && sticker.alt && { emoji: clip(sticker.alt, 16) }) } }
+      if (video?.roundMessage) return { media: { type: 'videoNote' } }
+      if (video) return { media: { type: find('documentAttributeAnimated') ? 'animation' : 'video' } }
+      if (audio?.voice) return { media: { type: 'voice' } }
+      const named = typeof fileName === 'string' && fileName ? { fileName: clip(fileName, 128) } : {}
+      return { media: { type: audio ? 'audio' : 'document', ...named } }
+    }
+    case 'messageMediaGeo':
+    case 'messageMediaGeoLive':
+    case 'messageMediaVenue': {
+      const geo = media.geo?._ === 'geoPoint' ? { location: { latitude: media.geo.lat, longitude: media.geo.long } } : {}
+      if (media._ === 'messageMediaVenue') return { media: { type: 'venue', ...(media.title && { title: clip(media.title, 128) }) }, ...geo }
+      return { media: { type: media._ === 'messageMediaGeo' ? 'location' : 'liveLocation' }, ...geo }
+    }
+    case 'messageMediaContact': {
+      const name = clip([media.firstName, media.lastName].filter(Boolean).join(' '), 128)
+      return { media: { type: 'contact' }, contact: { name, ...(identifierLike(media.userId) && { userId: String(media.userId) }) } }
+    }
+    case 'messageMediaPoll': {
+      const question = typeof media.poll?.question === 'string' ? media.poll.question : media.poll?.question?.text
+      return { media: { type: 'poll', ...(question && { title: clip(question, 128) }) } }
+    }
+    case 'messageMediaToDo': return { media: { type: 'todo' } }
+    case undefined: case 'messageMediaEmpty': case 'messageMediaWebPage': case 'messageMediaDice': return {}
+    default: return { media: { type: 'other' } }
+  }
+}
+const identifierLike = id => Number.isSafeInteger(Number(id)) && Number(id) > 0
+
+// A bot command at the start of the text, without its @bot suffix and arguments.
+function commandOf(raw) {
+  const entity = raw.entities?.find(item => item._ === 'messageEntityBotCommand' && item.offset === 0)
+  if (!entity || typeof raw.message !== 'string') return
+  const command = raw.message.slice(0, entity.length).split('@')[0]
+  return /^\/[A-Za-z0-9_]{1,63}$/.test(command) ? command : undefined
+}
+
 function snapshot(message, includeEntities) {
   const raw = message?.raw
   if (!raw || !['message', 'messageService'].includes(raw._) || !identifier(raw.id)) return
@@ -101,6 +151,11 @@ function snapshot(message, includeEntities) {
     ...(reply?._ === 'messageReplyHeader' && identifier(reply.replyToMsgId) &&
       (!reply.replyToPeerId || peerId(reply.replyToPeerId) === chatId) && { replyToMessageId: reply.replyToMsgId }),
     ...(!isService && typeof raw.message === 'string' && { text: rich?.text ?? raw.message }),
+    ...(!isService && mediaSummary(raw.media)),
+    ...(!isService && hasButtons(raw) && { hasButtons: true }),
+    ...(raw.fwdFrom && { forwarded: true }),
+    ...(!isService && commandOf(raw) && { command: commandOf(raw) }),
+    ...(raw.mentioned === true && { mentionsBot: true }),
     ...(includeEntities && rich && { rich: { blocks: rich.blocks } })
   }
   if (includeEntities && !isRich && raw.entities?.length) {
