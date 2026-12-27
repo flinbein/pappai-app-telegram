@@ -27,26 +27,26 @@
     "telegram": {
       "type": "document",
       "description": "Work with Telegram message actions.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Use telegram.actions to send and edit messages with managed callbacks, subscribe to accepted presses and recover missed events from the local history. Use pappai_help with doc and schema enabled on the actions APP to inspect its contract."
     },
     "telegram.actions": {
       "type": "document",
       "description": "Manage callback buttons on ordinary and rich Telegram messages.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Call these methods on the actions APP rather than the bot APP. Include botAppId and the Telegram address. Button rules are keyed by the exact callback string in actions.callbacks. Without allowedUserIds any Telegram user who can press the button may use it. A listed groupId closes the group after its first permitted press. A button without a groupId is repeatable. This APP attempts to disable closed buttons in Telegram and acknowledges stale presses without publishing new events. The APP acknowledges callbacks on its own messages without a matching rule and does not publish an event for them. The caller needs pappai permissions on this APP independently of allowedUserIds. See telegram.actions.routing for an agent routing example."
     },
     "telegram.actions.routing": {
       "type": "document",
       "description": "Route action events using an application key.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "The actions APP returns actions.routeKey unchanged as routeKey in each accepted press event. The sending APP receives the addressed event if its pappai event permission and subscription match. A Codex agent in a named session can read session from pappai_me({}) and pass that value as actions.routeKey. For example, if the session key is chat:42, call sessionSubscriptions before sending buttons with {\"operation\":\"create\",\"name\":\"telegram-actions\",\"subscription\":{\"node\":\"TELEGRAM_ACTIONS_APP_ID\",\"events\":{\"telegram.actions.pressed\":{\"type\":\"object\",\"required\":[\"routeKey\"],\"properties\":{\"routeKey\":{\"const\":\"chat:42\"}}}}}}. Use the actual actions APP ID and session key. The actions APP treats the key as an application string and leaves session routing to the receiver. Save the message address and use telegram.actions.listPresses to recover a missed event. Deduplicate the event and history by eventId."
     },
     "telegram.actions.send": {
       "type": "method",
       "description": "Send text with managed callback buttons.",
       "handler": "actions",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Use the same text, entities and buttons as telegram.message.send, plus botAppId and actions. Put each callback string in the button data field and use that exact string as the key in actions.callbacks. Save the returned message address. Use a unique idempotencyKey and the same request fields when retrying an uncertain send.",
       "schema": {
         "input": {
@@ -874,7 +874,7 @@
       "type": "method",
       "description": "Edit an ordinary message and its managed callbacks.",
       "handler": "actions",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Pass the message address, and new text or buttons. Omit actions to preserve the saved rules or supply a complete replacement with its routeKey and callbacks. An already closed group stays closed. For a new choice use a new groupId and new callback values. A message whose action configuration expired, or that belongs to a different caller, is unavailable.",
       "schema": {
         "input": {
@@ -1691,7 +1691,7 @@
       "type": "method",
       "description": "Send a rich message with managed callback buttons.",
       "handler": "actions",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Supply rich.format and rich.body as for telegram.message.sendRich. For example, put <tg-button type=\"callback_data\" data=\"approve\">Approve</tg-button> in the rich body and set actions.callbacks.approve. The same rules also apply to any inline keyboard passed in buttons. This method accepts rich bodies without local file attachments. Use telegram.message.sendRich on the bot APP if you need to supply local files. Save the resulting message address and use the same idempotencyKey and request fields for an uncertain retry.",
       "schema": {
         "input": {
@@ -2492,7 +2492,7 @@
       "type": "method",
       "description": "Edit a rich message and its managed callbacks.",
       "handler": "actions",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Pass the address and complete new rich body. To keep attachments from the same message, use an attachment source of type message with its attachmentId. Omit actions to preserve rules or supply a complete replacement with its routeKey and callbacks. An already closed group stays closed. For a new choice use a new groupId and new callback values. An expired or unowned message is unavailable.",
       "schema": {
         "input": {
@@ -3323,7 +3323,7 @@
       "type": "method",
       "description": "Read accepted button presses for a message that the calling APP sent.",
       "handler": "actions",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Pass the message address, including topicId if required by the pappai permit. Results are ordered by acceptance. The default limit is 20 and the maximum is 100. If nextCursor is present, pass it as after with the same message address for the next page. Use eventId to deduplicate against live events. The history includes only accepted presses and expires with the action configuration. The caller needs a separate method permit and must own the message.",
       "schema": {
         "input": {
@@ -3480,7 +3480,7 @@
     "telegram.actions.pressed": {
       "type": "event",
       "description": "A Telegram user pressed a managed button and the action was accepted.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Subscribe on the actions APP. The event is addressed to the APP that sent the message. The event includes the caller-supplied routeKey unchanged, the exact callback, the actual Telegram userId and the saved payload if supplied. The actions APP attempts publication once. Use telegram.actions.listPresses to retrieve missed presses and deduplicate by eventId.",
       "schema": {
         "data": {

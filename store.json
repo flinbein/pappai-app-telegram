@@ -30,20 +30,20 @@
     "telegram": {
       "type": "document",
       "description": "Work with Telegram message history.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "This optional APP indexes authorized events from one or more Telegram bot APPs. Search this APP using telegram.history.search and botAppId. Read the current full message on that bot APP using telegram.message.get. Search and full-message reads use separate permissions. Use pappai_help with doc and schema enabled on the store APP to inspect search filters and results."
     },
     "telegram.history": {
       "type": "document",
       "description": "Find messages in this APP's local Telegram index.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "The manifest subscribes the store to Telegram message events. Set event permits on the store APP to choose which bots, chats and topics it indexes. Require chatId in chat-scoped permits, and require both chatId and topicId in topic-scoped permits. Grant this history APP telegram.message.get on the same addresses for full indexing. Optionally grant telegram.message.deletedUnresolved separately to process deletions from the source bot's entire shared sequence of private chats and basic groups. The retentionDays option defaults to 30 and counts from the original message date. Searching the index requires its own permit on this history APP. Once saved, messages remain searchable for their retention period or until a subscribed deletion is received."
     },
     "telegram.history.search": {
       "type": "method",
       "description": "Search indexed Telegram messages and return their addresses and filter metadata.",
       "handler": "store",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Call with pappai_call on the history APP with data such as {\"botAppId\":\"telegram-bot\",\"chatId\":\"-1001234567890\",\"topicId\":42,\"query\":\"weekly report*\"}. The botAppId is the source bot APP. Omitting chatId searches all of that bot's records in this index if your permit allows it. Always provide chatId with topicId. Words must all match, double quotes select a phrase, and a final * on an unquoted word matches prefixes. Search ignores case and treats Russian е and ё as equivalent. Leave query out for a metadata-only filter. fromDate is inclusive and toDate is exclusive. A date without a time means midnight UTC. attachmentType image finds Telegram photos and image documents. Results are ordered newest first. For the next page, send nextCursor as cursor with exactly the same arguments. Read the current full message separately with telegram.message.get on the source bot and the returned address.",
       "schema": {
         "input": {
@@ -239,7 +239,7 @@
     "telegram.history.message.deleted": {
       "type": "event",
       "description": "The index resolved a bot deletion to one previously indexed message.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Published for an address the index recovered from telegram.message.deletedUnresolved. Subscribe on this history APP and restrict the event by botAppId, chatId and, where needed, topicId. Direct Telegram deletion events are available separately from the source bot APP.",
       "schema": {
         "data": {

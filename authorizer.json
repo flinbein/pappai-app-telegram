@@ -21,20 +21,20 @@
     "telegram": {
       "type": "document",
       "description": "Telegram MTProto authorization.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "This is the operator-managed Telegram authorization APP. Use pappai_help with features [\"telegram\",\"telegram.**\"], doc: true and schema: true to browse. Ordinary messaging is exposed on the separate bot APP."
     },
     "telegram.auth": {
       "type": "document",
       "description": "Private Telegram bot session issuance.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Configure apiId and the secret apiHash on the authorizer APP. Limit telegram.auth.createBotSession to the intended bot APPs. The bot uses its own secret botToken and calls the authorizer with its stdin and stdout streams internally. Treat both the token and the returned MTProto session as credentials."
     },
     "telegram.auth.createBotSession": {
       "type": "method",
       "description": "Authorize a Telegram bot and return its MTProto session.",
       "handler": "authorize",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "doc": "Call with empty input {} and the token on the stdin stream. Write only the Telegram bot token as UTF-8 bytes to stdin, then close stdin. On exit code 0, stdout contains a single JSON object with apiId (integer), botId (decimal string), and session (MTProto session string). Use this method from the bot APP’s bootstrap and keep the token and stdout private. Keep apiId and apiHash in the authorizer’s secrets. Do not copy the token or session into tool arguments, chat, logs or examples.",
       "schema": {
         "input": {
