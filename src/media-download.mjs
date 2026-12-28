@@ -42,6 +42,7 @@ function attachments(message) {
     if (!Number.isSafeInteger(location.fileSize) || location.fileSize < 0) continue
     const attachmentId = createHash('sha256').update(file._ + ':' + file.id.toString()).digest('base64url')
     const metadata = { attachmentId, type: file._, sizeBytes: location.fileSize }
+    try { metadata.fileId = location.fileId } catch {}
     if (file._ === 'photo') {
       metadata.mimeType = 'image/jpeg'
       metadata.width = location.width

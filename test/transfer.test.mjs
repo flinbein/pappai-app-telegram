@@ -92,7 +92,7 @@ test('forwards a native special message and retains attribution while copy rejec
   assert.notEqual(calls[0].dropAuthor, true)
 })
 
-test('checks every source, destination topic and protection flag before the write', async () => {
+test('checks every source and destination topic before the write', async () => {
   const corrupt = fields => messages => {
     Object.assign(messages[1].raw, fields)
     return messages
@@ -101,14 +101,24 @@ test('checks every source, destination topic and protection flag before the writ
     [{ editSource: corrupt({ peerId: peerId(destination) }) }, 'message_unavailable'],
     [{ editSource: corrupt({ replyTo: { _: 'messageReplyHeader', forumTopic: true, replyToMsgId: 33 } }) },
       'message_unavailable'],
-    [{ editSource: corrupt({ noforwards: true }) }, 'protected_content'],
-    [{ sourceProtected: true }, 'protected_content'],
     [{ rejectTopic: true }, 'topic_unavailable']
   ]) {
     const { methods, calls } = setup(options)
     assert.deepEqual(await methods.copy(input, context), { ok: false, code })
     assert.deepEqual(await methods.forward(input, context), { ok: false, code })
     assert.equal(calls.length, 0)
+  }
+})
+
+test('leaves content protection to Telegram', async () => {
+  const protect = messages => {
+    messages[1].raw.noforwards = true
+    return messages
+  }
+  for (const options of [{ sourceProtected: true }, { editSource: protect }]) {
+    const { methods, calls } = setup(options)
+    assert.equal((await methods.forward(input, context)).ok, true)
+    assert.equal(calls.length, 1)
   }
 })
 

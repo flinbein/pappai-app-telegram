@@ -147,7 +147,28 @@ test('rich reuse verifies the explicit source and refreshes an expired reference
   assert.deepEqual(references, [1, 2])
 })
 
-test('rich reuse rejects protected, wrong-topic, wrong-kind, and missing source attachments before writing', async () => {
+test('rich reuse leaves content protection to Telegram', async () => {
+  const sent = []
+  const client = {
+    getMessages: async () => [{ raw: { ...rawMessage(sourceMessage, [photo(123n, 1)]), noforwards: true },
+      chat: { hasContentProtection: true } }],
+    async sendRichMessage(_, { content }) { sent.push(content.attachments.old.id); return {} }
+  }
+  const methods = createMediaSendMethods(client, {
+    ...createMessageMethods(client),
+    prepareSend: async () => ({ ok: true }),
+    completeSend: async () => result,
+    randomId: () => 'stable',
+    formatButtons: inlineButtons
+  })
+  const existing = rawMessage(sourceMessage, [photo(123n, 1)])
+  const data = { chatId: destination.chatId, topicId: destination.topicId, sourceMessage,
+    rich: { format: 'markdown', body: '![](tg://photo?id=old)', attachments: { old: reused(existing) } } }
+  assert.deepEqual(await methods.sendRichFromMessage(data), result)
+  assert.deepEqual(sent, [123n])
+})
+
+test('rich reuse rejects wrong-topic, wrong-kind, and missing source attachments before writing', async () => {
   const existing = rawMessage(sourceMessage, [photo(123n, 1)])
   let found
   const client = { getMessages: async () => [found], sendRichMessage: failIfCalled }
@@ -160,9 +181,6 @@ test('rich reuse rejects protected, wrong-topic, wrong-kind, and missing source 
   const data = { chatId: destination.chatId, sourceMessage,
     rich: { format: 'html', body: '<img src="tg://photo?id=old">', attachments: { old: reused(existing) } } }
   for (const [raw, source, type, expected] of [
-    [{ ...existing, noforwards: true }, sourceMessage, 'photo', 'telegram_forbidden'],
-    [{ ...existing, media: { _: 'messageMediaPhoto', photo: photo(123n, 1), ttlSeconds: 30 } },
-      sourceMessage, 'photo', 'telegram_forbidden'],
     [existing, { ...sourceMessage, topicId: undefined }, 'photo', 'message_unavailable'],
     [existing, { ...sourceMessage, topicId: 43 }, 'photo', 'message_unavailable'],
     [existing, sourceMessage, 'document', 'media_unavailable'],

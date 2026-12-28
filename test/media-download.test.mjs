@@ -3,6 +3,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { Writable } from 'node:stream'
 import test from 'node:test'
 import { MemoryStorage, TelegramClient } from '@mtcute/node'
+import { fileIdToInputDocument, fileIdToInputPhoto } from '@mtcute/core/utils.js'
+import Long from 'long'
 import { createMediaMethods, describeAttachments } from '../src/media-download.mjs'
 import { createMessageMethods } from '../src/messages.mjs'
 
@@ -210,7 +212,8 @@ test('pinned mtcute downloads a photo only after the actual address lookup verif
     const details = await messages.get(address)
     const [attachment] = details.message.attachments
     assert.deepEqual(attachment, { attachmentId: attachment.attachmentId, type: 'photo',
-      sizeBytes: 3, mimeType: 'image/jpeg', width: 200, height: 100 })
+      sizeBytes: 3, mimeType: 'image/jpeg', width: 200, height: 100, fileId: attachment.fileId })
+    assert.equal(fileIdToInputPhoto(attachment.fileId)._, 'inputPhoto')
     const captures = collect()
     assert.deepEqual(await methods.stream({ ...address, attachmentId: attachment.attachmentId }, captures), { ok: true })
     assert.deepEqual(captures.value(), bytes)
@@ -219,7 +222,7 @@ test('pinned mtcute downloads a photo only after the actual address lookup verif
   } finally { await client.destroy() }
 })
 
-test('rich message attachments require an explicit selector and hide Telegram references', async () => {
+test('rich message attachments require an explicit selector and expose a reusable file_id', async () => {
   const rich = {
     raw: { _: 'message', id: 501, richMessage: { _: 'richMessage', photos: [], blocks: [],
       documents: [document(), document(124n)] } }
@@ -229,8 +232,10 @@ test('rich message attachments require an explicit selector and hide Telegram re
   assert.notEqual(attachments[0].attachmentId, attachments[1].attachmentId)
   assert.deepEqual(attachments[0], {
     attachmentId: attachments[0].attachmentId, type: 'document', sizeBytes: 3,
-    mimeType: 'application/octet-stream', fileName: 'payload.bin'
+    mimeType: 'application/octet-stream', fileName: 'payload.bin', fileId: attachments[0].fileId
   })
+  const [{ fileId }] = describeAttachments(message(document(Long.fromNumber(124))))
+  assert.equal(fileIdToInputDocument(fileId).id.toString(), '124')
   const captures = collect()
   const methods = createMediaMethods({
     async downloadChunk({ location }) {

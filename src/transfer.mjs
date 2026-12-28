@@ -96,7 +96,6 @@ export function createTransferMethods(client, { find, findMany, completeSend, ra
     }
     const from = await checkPeer(source)
     if (!from.ok) return from
-    if (from.peer.raw.noforwards) return fail('protected_content')
     const to = await checkPeer(destination)
     if (!to.ok) return to
     let messages
@@ -107,7 +106,6 @@ export function createTransferMethods(client, { find, findMany, completeSend, ra
     }
     if (messages.some(message => !message)) return fail('message_unavailable')
     for (const { raw } of messages) {
-      if (raw.noforwards || raw.media?.ttlSeconds !== undefined) return fail('protected_content')
       if (raw._ !== 'message' || (copy && (raw.richMessage || (raw.media && !copyMedia.has(raw.media._))))) {
         return fail('unsupported_message')
       }

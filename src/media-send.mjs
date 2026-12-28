@@ -258,10 +258,8 @@ export function createMediaSendMethods(client, {
     const available = new Map()
     for (const { name, type, source: binding } of references) {
       const { found } = binding.type === 'target' ? target : source
+      // Content protection is Telegram's to enforce: its refusal maps to a failure like any other.
       if (!available.has(found)) {
-        if (found.raw.noforwards || found.raw.media?.ttlSeconds !== undefined || found.chat?.hasContentProtection) {
-          return fail('telegram_forbidden')
-        }
         available.set(found, reusableAttachments(found))
       }
       const media = available.get(found).get(binding.attachmentId)

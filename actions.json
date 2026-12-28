@@ -668,6 +668,12 @@
                             "type": "string",
                             "pattern": "^[0-9a-zA-Z_-]{43}$"
                           },
+                          "fileId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "description": "Bot API file_id for the fileId source of telegram.message.sendMedia, sendAlbum and rich attachments."
+                          },
                           "type": {
                             "enum": [
                               "photo",
@@ -1486,6 +1492,12 @@
                             "type": "string",
                             "pattern": "^[0-9a-zA-Z_-]{43}$"
                           },
+                          "fileId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "description": "Bot API file_id for the fileId source of telegram.message.sendMedia, sendAlbum and rich attachments."
+                          },
                           "type": {
                             "enum": [
                               "photo",
@@ -2286,6 +2298,12 @@
                           "attachmentId": {
                             "type": "string",
                             "pattern": "^[0-9a-zA-Z_-]{43}$"
+                          },
+                          "fileId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "description": "Bot API file_id for the fileId source of telegram.message.sendMedia, sendAlbum and rich attachments."
                           },
                           "type": {
                             "enum": [
@@ -3117,6 +3135,12 @@
                           "attachmentId": {
                             "type": "string",
                             "pattern": "^[0-9a-zA-Z_-]{43}$"
+                          },
+                          "fileId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "description": "Bot API file_id for the fileId source of telegram.message.sendMedia, sendAlbum and rich attachments."
                           },
                           "type": {
                             "enum": [
